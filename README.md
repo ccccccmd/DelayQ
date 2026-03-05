@@ -21,22 +21,22 @@ graph TD
     classDef redis fill:#b32d2d,stroke:#333,stroke-width:2px,color:#fff;
     classDef worker fill:#2d6b8c,stroke:#333,stroke-width:2px,color:#fff;
     
-    P([Producer]) -.->|Enqueue (Score=ExecutionTime)| Z[(Redis ZSET \n rdq:queue:zset)]:::redis
-    Z -.->|Lua Fetch Due| SW[ScanWorker]:::worker
+    P([Producer]) -. "Enqueue (Time)" .-> Z[("Redis ZSET <br/> rdq:queue:zset")]:::redis
+    Z -. "Lua Fetch Due" .-> SW[ScanWorker]:::worker
     
-    subgraph "IHostedService: DelayQueueService<T>"
+    subgraph IHostedService
         SW
         CW[ConsumerWorker]:::worker
     end
     
-    SW -.->|XADD| S[(Redis Stream \n rdq:queue:stream)]:::redis
-    S -.->|XREADGROUP| CW
+    SW -. "XADD" .-> S[("Redis Stream <br/> rdq:queue:stream")]:::redis
+    S -. "XREADGROUP" .-> CW
     
-    CW -->|Invoke| H{{IDelayMessageHandler}}
+    CW -- "Invoke" --> H{{IDelayMessageHandler}}
     
-    H -- Success --> XACK([Redis XACK])
-    H -- Failure/Retry --> P
-    H -- Max Retries --> DLQ[(Redis DLQ)]:::redis
+    H -- "Success" --> XACK([Redis XACK])
+    H -- "Failure or Retry" --> P
+    H -- "Max Retries" --> DLQ[("Redis DLQ")]:::redis
 ```
 
 ## Flowchart
