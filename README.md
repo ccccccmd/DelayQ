@@ -1,8 +1,14 @@
 # DelayQ
 
+<br/>
+<div align="center">
+  <img src="delayq-logo.png" alt="DelayQ Logo" width="160" />
+</div>
+<br/>
+
 DelayQ is a robust, Redis-backed delay queue library for .NET, designed for high performance and reliability. It leverages Redis Sorted Sets (ZSET) for efficient scheduling and Redis Streams for reliable message delivery, consumer groups, and horizontal scalability.
 
-## 系统架构 (System Architecture)
+## System Architecture
 
 DelayQ separates the scheduling of messages from their reliable consumption to guarantee atomicity and high throughput:
 
@@ -33,7 +39,7 @@ graph TD
     H -- Max Retries --> DLQ[(Redis DLQ)]:::redis
 ```
 
-## 核心流程图 (Flowchart)
+## Flowchart
 
 ```mermaid
 sequenceDiagram
@@ -76,9 +82,9 @@ sequenceDiagram
     end
 ```
 
-## 使用方式 (Usage)
+## Usage
 
-### 1. 注册服务 (Service Registration)
+### 1. Service Registration
 
 In your `Program.cs` or `Startup.cs`, register the Redis connection and the Delay Queue services. Provide options for polling intervals, concurrency, and retries:
 
@@ -107,7 +113,7 @@ var host = builder.Build();
 host.Run();
 ```
 
-### 2. 定义消息和处理器 (Define Message and Handler)
+### 2. Define Message and Handler
 
 Create a class or record for your message payload, and implement the `IDelayMessageHandler<T>` interface. Custom dependencies (like `DbContext`) can be injected as the handler is resolved from a scoped DI container automatically.
 
@@ -138,7 +144,7 @@ public class OrderTimeoutHandler : IDelayMessageHandler<OrderMessage>
 }
 ```
 
-### 3. 发布延迟消息或取消消息 (Publish / Cancel Delayed Messages)
+### 3. Publish / Cancel Delayed Messages
 
 Inject `IDelayQueue<T>` anywhere in your application where you need to schedule a message. You can optionally provide a custom `messageId` if you need the ability to cancel it later before it executes.
 
@@ -173,7 +179,7 @@ public class CheckoutService
 }
 ```
 
-### 4. 批量发布 (Batch Enqueueing)
+### 4. Batch Enqueueing
 
 If you need to produce multiple delayed messages at once, use the batching API to minimize network overhead with Redis:
 
