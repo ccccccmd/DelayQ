@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 784 410" role="img" aria-labelledby="title desc">
+  <title id="title">DelayQ message flow</title>
+  <desc id="desc">A producer writes a schedule and payload to Redis. The scheduler moves due entries to the ready stream and records in-flight versions. A worker reads or reclaims an entry, renews its lease, and runs a scoped handler. Success acknowledges and removes the entry. Retryable failures return to the schedule. Dead letters can be replayed manually.</desc>
+  <style>
+:root {
+    --bg: #f8fafc;
+    --bg-grid: #e2e8f0;
+    --mask: #f8fafc;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --arrow: #64748b;
+    --color-primary-fill: rgba(6,182,212,0.12);
+    --color-primary-stroke: #0891b2;
+    --color-secondary-fill: rgba(5,150,105,0.12);
+    --color-secondary-stroke: #059669;
+    --color-tertiary-fill: rgba(124,58,237,0.12);
+    --color-tertiary-stroke: #7c3aed;
+    --color-accent-fill: rgba(217,119,6,0.12);
+    --color-accent-stroke: #d97706;
+    --color-alert-fill: rgba(225,29,72,0.12);
+    --color-alert-stroke: #e11d48;
+    --color-connector-fill: rgba(234,88,12,0.12);
+    --color-connector-stroke: #ea580c;
+    --color-neutral-fill: rgba(100,116,139,0.12);
+    --color-neutral-stroke: #64748b;
+    --color-highlight-fill: rgba(59,130,246,0.12);
+    --color-highlight-stroke: #3b82f6;
+}
+    text {
+      font-family: "JetBrains Mono", "SF Mono", "Cascadia Code", "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+      font-size: 9px;
+      fill: var(--text-muted);
+    }
+    .title { font-size: 16px; font-weight: 700; fill: var(--text); }
+    .name { font-size: 12px; font-weight: 600; fill: var(--text); }
+    .key { font-size: 10px; fill: var(--text); }
+    .type { font-size: 8px; font-weight: 600; letter-spacing: .4px; }
+    .caption { font-size: 8px; font-weight: 600; }
+    .flow { fill: none; stroke: var(--arrow); stroke-width: 1.6; marker-end: url(#flow); }
+    .retry { stroke: var(--color-accent-stroke); marker-end: url(#retry); }
+    .replay { stroke: var(--color-tertiary-stroke); marker-end: url(#replay); }
+    .return { stroke-dasharray: 5 4; }
+    .success { stroke: var(--color-secondary-stroke); marker-end: url(#success); }
+    .failure { stroke: var(--color-alert-stroke); marker-end: url(#failure); }
+    .icon { fill: none; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    .client { fill: var(--color-primary-fill); stroke: var(--color-primary-stroke); }
+    .store { fill: var(--color-tertiary-fill); stroke: var(--color-tertiary-stroke); }
+    .service { fill: var(--color-secondary-fill); stroke: var(--color-secondary-stroke); }
+    .dlq { fill: var(--color-alert-fill); stroke: var(--color-alert-stroke); }
+    .redis { fill: var(--color-tertiary-stroke); }
+    .outcome { font-size: 11px; font-weight: 600; fill: var(--text); }
+    .route { font-weight: 600; fill: var(--text); }
+  </style>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" stroke="var(--bg-grid)" stroke-width=".65" fill="none"/>
+    </pattern>
+    <marker id="flow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7 1.4 3.5Z" fill="var(--arrow)"/>
+    </marker>
+    <marker id="retry" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7 1.4 3.5Z" fill="var(--color-accent-stroke)"/>
+    </marker>
+    <marker id="replay" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7 1.4 3.5Z" fill="var(--color-tertiary-stroke)"/>
+    </marker>
+    <marker id="success" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7 1.4 3.5Z" fill="var(--color-secondary-stroke)"/>
+    </marker>
+    <marker id="failure" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7 1.4 3.5Z" fill="var(--color-alert-stroke)"/>
+    </marker>
+  </defs>
+
+  <!-- Redis owns the five keys. Both .NET roles can run in a single application. -->
+  <rect width="100%" height="100%" rx="12" fill="var(--bg)"/>
+  <rect width="100%" height="100%" rx="12" fill="url(#grid)"/>
+  <rect x="186" y="93" width="362" height="260" rx="12" fill="none"
+        stroke="var(--color-tertiary-stroke)" stroke-opacity=".8" stroke-dasharray="5 4"/>
+
+  <!-- Delivery, successful confirmation, terminal failure, retry and manual replay. -->
+  <path class="flow" d="M146 175H203"/>
+  <path class="flow" d="M334 175H397"/>
+  <path class="flow" d="M528 175H609"/>
+  <path class="flow success" d="M683 225V264"/>
+  <path class="flow failure" d="M612 208H589Q580 208 580 217V291Q580 300 571 300H531"/>
+  <path class="flow retry return" d="M683 125V86Q683 76 673 76H280Q270 76 270 86V122"/>
+  <path class="flow replay return" d="M400 300H280Q270 300 270 290V228"/>
+
+  <g fill="var(--mask)">
+    <rect x="30" y="125" width="116" height="100" rx="9"/>
+    <rect x="206" y="125" width="128" height="100" rx="9"/>
+    <rect x="400" y="125" width="128" height="100" rx="9"/>
+    <rect x="612" y="125" width="142" height="100" rx="9"/>
+    <rect x="400" y="267" width="128" height="66" rx="9"/>
+    <rect x="612" y="267" width="142" height="66" rx="9"/>
+    <rect x="552" y="232" width="56" height="29" rx="4"/>
+    <rect x="406" y="65" width="140" height="22" rx="5"/>
+    <rect x="154" y="154" width="42" height="16" rx="4"/>
+    <rect x="542" y="154" width="56" height="16" rx="4"/>
+    <rect x="542" y="181" width="56" height="16" rx="4"/>
+  </g>
+  <g stroke-width="1.35">
+    <rect class="client" x="30" y="125" width="116" height="100" rx="9"/>
+    <rect class="store" x="206" y="125" width="128" height="100" rx="9"/>
+    <rect class="store" x="400" y="125" width="128" height="100" rx="9"/>
+    <rect class="service" x="612" y="125" width="142" height="100" rx="9"/>
+    <rect class="dlq" x="400" y="267" width="128" height="66" rx="9"/>
+    <rect class="service" x="612" y="267" width="142" height="66" rx="9"/>
+  </g>
+
+  <!-- Line icons are embedded so the diagram works offline. -->
+  <g class="icon">
+    <path stroke="var(--color-primary-stroke)" d="M77 147 99 137 91 159 87 150 77 147ZM87 150 99 137"/>
+    <g stroke="var(--color-tertiary-stroke)">
+      <path d="m205 106 7-3 7 3-7 3-7-3Zm0 4 7 3 7-3m-14 4 7 3 7-3" stroke-width="1.3"/>
+      <circle cx="270" cy="148" r="10"/>
+      <path d="M270 142V148L275 151"/>
+      <path d="M458 141H474M458 148H474M458 155H474" stroke-width="2"/>
+      <path d="M453 141h.4m-.4 7h.4m-.4 7h.4" stroke-width="3"/>
+    </g>
+    <g stroke="var(--color-secondary-stroke)">
+      <path d="m677 142-7 6 7 6m12-12 7 6-7 6m-4-15-4 18"/>
+      <circle cx="640" cy="291" r="8"/>
+      <path d="m636 291 3 3 5-6"/>
+    </g>
+    <path stroke="var(--color-alert-stroke)" d="M414 285H429V297H414ZM414 286 421.5 292 429 286"/>
+    <path stroke="var(--color-accent-stroke)" d="M420 73a6 6 0 1 1-1 5M420 69V74H425" stroke-width="1.35"/>
+  </g>
+
+  <text class="redis" font-weight="700" x="226" y="113">Redis</text>
+  <g text-anchor="middle">
+    <text class="name" x="88" y="177">Producer</text>
+    <text x="88" y="195">Enqueue or update</text>
+    <text x="88" y="209">Cancel by ID</text>
+    <text class="name" x="270" y="177">Schedule</text>
+    <text class="name" x="464" y="177">Ready stream</text>
+    <text class="name" x="683" y="177">.NET worker</text>
+    <text x="683" y="195">Scoped handler</text>
+    <text x="683" y="209">Lease renewal</text>
+    <text class="outcome" x="475" y="295">Dead letters</text>
+    <text class="outcome" x="694" y="295">Confirmed</text>
+    <text x="683" y="316">XACK + XDEL</text>
+  </g>
+
+  <g class="keys">
+    <text class="key" x="224" y="195">delay</text>
+    <text class="key" x="224" y="209">payloads</text>
+    <text class="key" x="418" y="195">ready</text>
+    <text class="key" x="418" y="209">inflight</text>
+    <text class="key" x="418" y="316">dlq</text>
+    <g text-anchor="end">
+      <text class="type" x="316" y="195">ZSET</text>
+      <text class="type" x="316" y="209">HASH</text>
+      <text class="type" x="510" y="195">STREAM</text>
+      <text class="type" x="510" y="209">HASH</text>
+      <text class="type" x="510" y="316">STREAM</text>
+    </g>
+  </g>
+  <g text-anchor="middle">
+    <text class="caption" x="175" y="165">Write</text>
+    <text class="caption" x="367" y="165">Move due</text>
+    <text class="caption" x="367" y="190">via Lua</text>
+    <text class="caption" x="570" y="165">Read new</text>
+    <text class="caption" x="570" y="191">Claim idle</text>
+    <text class="route" x="486" y="79">Retry with backoff</text>
+    <text class="route" x="335" y="290">Manual replay</text>
+    <text class="caption route" x="580" y="244">Terminal</text>
+    <text class="caption route" x="580" y="255">failure</text>
+  </g>
+  <text class="caption route" x="696" y="249">Success</text>
+
+  <path class="flow" d="M30 377H57"/>
+  <text x="67" y="380">Delivery</text>
+  <path class="flow return" d="M138 377H165"/>
+  <text x="175" y="380">Return to schedule</text>
+  <text x="754" y="380" text-anchor="end">One consumer group per queue</text>
+
+  <text class="title" x="30" y="42">DelayQ message flow</text>
+  <text x="754" y="40" text-anchor="end" font-weight="600">At-least-once delivery</text>
+</svg>

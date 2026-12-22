@@ -1,30 +1,24 @@
+using StackExchange.Redis;
+
 namespace DelayQ.Internal;
 
-/// <summary>
-/// Centralises all Redis key naming logic for a single queue.
-/// Format: rdq:{queueName}:{suffix}
-/// </summary>
+/// <summary>All keys passed to the same script must share a hash slot in Redis Cluster.</summary>
 internal sealed class RedisKeyHelper
 {
-    private readonly string _prefix;
-
-    public RedisKeyHelper(string queueName)
+    public RedisKeyHelper(DelayQueueOptions options)
     {
-        _prefix = $"rdq:{queueName}";
+        var name = options.UseClusterHashTag ? $"{{{options.QueueName}}}" : options.QueueName;
+        var prefix = $"{options.KeyPrefix}:{name}";
+        DelayZSet = $"{prefix}:delay";
+        PayloadsHash = $"{prefix}:payloads";
+        InFlightHash = $"{prefix}:inflight";
+        ReadyStream = $"{prefix}:ready";
+        DeadLetterStream = $"{prefix}:dlq";
     }
 
-    /// <summary>ZSet holding (messageId, executeAt_ms) pairs for undue messages.</summary>
-    public string DelayZSet => $"{_prefix}:delay";
-
-    /// <summary>Hash storing JSON payloads keyed by messageId.</summary>
-    public string PayloadsHash => $"{_prefix}:payloads";
-
-    /// <summary>Redis Stream that holds messages ready for consumption.</summary>
-    public string ReadyStream => $"{_prefix}:ready";
-
-    /// <summary>Redis Stream holding permanently failed messages.</summary>
-    public string DeadLetterStream => $"{_prefix}:dlq";
-
-    /// <summary>Distributed lock key used to serialise scan worker across replicas.</summary>
-    public string ScanLock => $"{_prefix}:scan:lock";
+    public RedisKey DelayZSet { get; }
+    public RedisKey PayloadsHash { get; }
+    public RedisKey InFlightHash { get; }
+    public RedisKey ReadyStream { get; }
+    public RedisKey DeadLetterStream { get; }
 }

@@ -16,7 +16,7 @@ public class OrderTimeoutHandler : IDelayMessageHandler<OrderMessage>
     {
         _logger.LogInformation(
             "[OrderTimeout] Order {OrderId} timed out. Amount: {Amount} {Currency}. " +
-            "Enqueued: {EnqueuedAt:HH:mm:ss}, Executed: {ExecutedAt:HH:mm:ss}, Retry: {Retry}",
+            "Enqueued: {EnqueuedAt:HH:mm:ss}, Scheduled: {ExecuteAt:HH:mm:ss}, Retry: {Retry}",
             message.Payload.OrderId,
             message.Payload.Amount,
             message.Payload.Currency,

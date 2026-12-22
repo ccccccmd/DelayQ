@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NETCoreAppMaximumVersion)' &gt;= '11.0'">$(TargetFrameworks);net11.0</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -9,7 +10,11 @@
     <PackageId>DelayQ</PackageId>
     <Version>1.0.0</Version>
     <Authors>DelayQ Contributors</Authors>
-    <Description>A high-performance, robust, Redis-backed delay queue library for .NET.</Description>
+    <Description>Redis-backed delay queues for .NET with scheduled delivery, cancellation, retries, pending message recovery and dead letters.</Description>
+    <RepositoryUrl>https://github.com/ccccccmd/DelayQ</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/ccccccmd/DelayQ</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>redis;delay-queue;queue;background-service;hosted-service;scheduling</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>delayq-logo.png</PackageIcon>
@@ -18,6 +23,8 @@
 
   <ItemGroup>
     <None Include="..\..\delayq-logo.png" Pack="true" PackagePath="\" />
+    <None Include="..\..\docs\nuget.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
@@ -39,6 +46,13 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.3" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.3" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.3" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

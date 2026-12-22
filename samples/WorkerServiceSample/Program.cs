@@ -1,27 +1,16 @@
 using DelayQ;
 using DelayQ.Sample;
-using StackExchange.Redis;
 
 var builder = Host.CreateApplicationBuilder(args);
+var settings = new QueueSettings(builder.Configuration);
 
-// Register Redis connection
-var redis = await ConnectionMultiplexer.ConnectAsync("192.168.1.55:6379,password=ed4c39b015b0e46f074dbhWuEoUiZ02qWbp6d640999f25c68a932fef815,defaultDatabase=14,connectTimeout=5000");
-builder.Services.AddSingleton<IConnectionMultiplexer>(redis);
-
-// Register the delay queue with handler for OrderMessage
-builder.Services.AddDelayQueue<OrderMessage, OrderTimeoutHandler>(options =>
+builder.Services.AddDelayQ(q =>
 {
-    options.QueueName = "order-timeout";
-    options.ConsumerGroup = "order-service";
-    options.PollingInterval = TimeSpan.FromSeconds(1);
-    options.MaxConcurrency = 4;
-    options.MaxRetries = 3;
-    options.StreamMaxLength = 1;
-    options.RetryBaseDelay = TimeSpan.FromSeconds(5);
+    q.UseRedis(builder.Configuration.GetConnectionString("Redis"));
+    q.ConfigureDefaults(settings.Apply);
+    q.AddHandlersFromAssemblyContaining<Program>();
 });
+settings.ValidateMatches();
 
-// Register a producer worker that enqueues some test messages
 builder.Services.AddHostedService<ProducerWorker>();
-
-var host = builder.Build();
-host.Run();
+await builder.Build().RunAsync();

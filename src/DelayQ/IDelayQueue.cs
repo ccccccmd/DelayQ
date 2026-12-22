@@ -26,7 +26,7 @@ public interface IDelayQueue<T>
     Task<string> EnqueueAsync(T message, DateTimeOffset executeAt, string? messageId = null, CancellationToken ct = default);
 
     /// <summary>
-    /// Enqueues multiple messages in a single Redis pipeline for maximum throughput.
+    /// Sends bounded batches. Earlier batches can be committed if a later batch fails or is cancelled.
     /// </summary>
     Task EnqueueBatchAsync(IEnumerable<(T message, TimeSpan delay)> items, CancellationToken ct = default);
 

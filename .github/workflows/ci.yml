@@ -1,0 +1,67 @@
+name: DelayQ CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Check the SDK 10 fallback even on runners with newer SDKs
+        run: |
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          dotnet --version | grep '^10\.'
+          dotnet build DelayQ.sln -c Release -warnaserror
+          dotnet test tests/DelayQ.Tests -c Release --no-build -f net10.0 --filter "FullyQualifiedName~ConfigurationTests|FullyQualifiedName~DelayQBuilderTests" -- RunConfiguration.TreatNoTestsAsError=true
+
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        redis: ['5.0-alpine', '7.4-alpine']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+            11.0.x
+      - run: dotnet restore DelayQ.sln
+      - run: dotnet build DelayQ.sln -c Release --no-restore -warnaserror
+      - name: Run isolated tests
+        shell: pwsh
+        run: ./tests/run-redis.ps1 -NoBuild -Tag '${{ matrix.redis }}'
+      - name: Verify recovery after script cache loss
+        shell: pwsh
+        run: ./tests/run-redis.ps1 -NoBuild -ScriptCache -Tag '${{ matrix.redis }}'
+      - name: Check Redis Cluster hash slots
+        if: matrix.redis == '7.4-alpine'
+        shell: pwsh
+        run: ./tests/run-redis.ps1 -NoBuild -Cluster
+      - name: Verify failed Redis permission checks
+        if: matrix.redis == '7.4-alpine'
+        shell: pwsh
+        run: ./tests/run-redis.ps1 -NoBuild -Permissions
+      - name: Verify NuGet package
+        run: |
+          dotnet pack src/DelayQ/DelayQ.csproj -c Release --no-build
+          for framework in net8.0 net9.0 net10.0 net11.0; do
+            unzip -t src/DelayQ/bin/Release/DelayQ.*.nupkg "lib/$framework/DelayQ.dll"
+          done

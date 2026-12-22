@@ -2,22 +2,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DelayQ.Internal;
 
-/// <summary>
-/// Wraps a scoped <see cref="IDelayMessageHandler{T}"/> so that each message
-/// is processed in its own DI scope. This allows handlers to depend on scoped
-/// services such as EF Core DbContext.
-/// </summary>
-internal sealed class ScopedHandlerWrapper<T> : IDelayMessageHandler<T>
+/// <summary>Resolve only this queue's handler in a fresh scope per delivery.</summary>
+internal sealed class ScopedHandlerWrapper<T>(IServiceProvider root, string? queueName) : IDelayMessageHandler<T>
 {
-    private readonly IServiceProvider _rootProvider;
-
-    public ScopedHandlerWrapper(IServiceProvider rootProvider)
-        => _rootProvider = rootProvider;
-
     public async Task HandleAsync(DelayMessage<T> message, CancellationToken ct)
     {
-        await using var scope = _rootProvider.CreateAsyncScope();
-        var handler = scope.ServiceProvider.GetRequiredService<IDelayMessageHandler<T>>();
+        await using var scope = root.CreateAsyncScope();
+        // A single consumer may have an existing unkeyed decorator for auditing or idempotency.
+        var handler = queueName is null
+            ? scope.ServiceProvider.GetRequiredService<IDelayMessageHandler<T>>()
+            : scope.ServiceProvider.GetRequiredKeyedService<IDelayMessageHandler<T>>(queueName);
         await handler.HandleAsync(message, ct);
     }
 }

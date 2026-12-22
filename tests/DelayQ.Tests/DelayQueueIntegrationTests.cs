@@ -1,294 +1,162 @@
-using DelayQ;
-using DelayQ.Internal;
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using Xunit;
 
-// Disable parallel test execution — tests share a Redis instance
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
-
 namespace DelayQ.Tests;
 
-/// <summary>
-/// Integration tests against a local Redis instance.
-/// Run with: dotnet test
-/// </summary>
-public class DelayQueueIntegrationTests : IAsyncLifetime
+public sealed class DelayQueueIntegrationTests : RedisTest
 {
-    private IConnectionMultiplexer _redis = null!;
-
-    // Each test gets a unique queue name to prevent interference
-    private string NewQueueName() => $"test-{Guid.NewGuid()}";
-
-    public async Task InitializeAsync()
+    [RedisFact]
+    public async Task LocalMove_WakesTheReaderBeforeTheLongPollingInterval()
     {
-        _redis = await ConnectionMultiplexer.ConnectAsync(
-            "192.168.1.55:6379,password=ed4c39b015b0e46f074dbhWuEoUiZ02qWbp6d640999f25c68a932fef815,connectTimeout=5000");
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _redis.CloseAsync();
-        _redis.Dispose();
-    }
-
-    // ------------------------------------------------------------------
-    // Test helper: build + start a host, clean up queue keys on dispose
-    // ------------------------------------------------------------------
-
-    private async Task<(IHost host, IDelayQueue<TestMessage> queue, Func<Task> cleanup)>
-        BuildAndStartAsync(IDelayMessageHandler<TestMessage> handler, string queueName)
-    {
-        var options = BuildOptions(queueName);
-
-        var builder = Host.CreateApplicationBuilder();
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
-
-        builder.Services.AddSingleton(_redis);
-        builder.Services.AddSingleton(handler);
-
-        builder.Services.AddSingleton<IDelayQueue<TestMessage>>(sp =>
-            new DelayQueueProducer<TestMessage>(sp.GetRequiredService<IConnectionMultiplexer>(), options));
-
-        builder.Services.AddHostedService(sp =>
-            new DelayQueueService<TestMessage>(
-                sp.GetRequiredService<IConnectionMultiplexer>(),
-                options,
-                sp.GetRequiredService<IDelayMessageHandler<TestMessage>>(),
-                sp.GetRequiredService<ILogger<DelayQueueService<TestMessage>>>()));
-
-        var host = builder.Build();
+        var received = Signal();
+        var host = Consumer((_, _) =>
+        {
+            received.TrySetResult();
+            return Task.CompletedTask;
+        }, o =>
+        {
+            o.PollingInterval = TimeSpan.FromSeconds(10);
+            o.ConsumePollingInterval = TimeSpan.FromSeconds(10);
+            o.PelClaimInterval = TimeSpan.FromSeconds(10);
+        });
+        var due = DateTimeOffset.UtcNow.AddMilliseconds(400);
+        await Queue(host).EnqueueAsync("known deadline", due);
         await host.StartAsync();
+        await received.Task.WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.True(DateTimeOffset.UtcNow >= due);
+        await UntilAsync(async () => await Db.HashLengthAsync(Keys.PayloadsHash) == 0);
+    }
 
-        // Give hosted service time to load Lua scripts onto Redis
-        await Task.Delay(TimeSpan.FromMilliseconds(800));
-
-        var queue = host.Services.GetRequiredService<IDelayQueue<TestMessage>>();
-
-        async Task Cleanup()
+    [RedisFact]
+    public async Task ImmediateEnqueue_BeforeStartingHost_RunsAtOrAfterDueTime()
+    {
+        var handled = Signal();
+        DateTimeOffset receivedAt = default;
+        DelayMessage<string>? delivery = null;
+        var host = Consumer((message, _) =>
         {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            try
+            receivedAt = DateTimeOffset.UtcNow;
+            delivery = message;
+            handled.SetResult();
+            return Task.CompletedTask;
+        });
+
+        var due = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 150);
+        var id = await Queue(host).EnqueueAsync("hello", due);
+        await host.StartAsync();
+        await handled.Task.WaitAsync(Timeout);
+
+        Assert.True(receivedAt >= due);
+        Assert.Equal(due, delivery!.ExecuteAt);
+        Assert.Equal("hello", delivery.Payload);
+        Assert.Equal(id, delivery.MessageId);
+        Assert.NotNull(delivery.DeliveryId);
+        Assert.Equal(0, delivery.RetryCount);
+        await UntilAsync(async () => await Db.StreamLengthAsync(Keys.ReadyStream) == 0);
+        Assert.Equal(0, await Queue(host).GetReadyCountAsync());
+        Assert.Equal(0, await Db.HashLengthAsync(Keys.PayloadsHash));
+    }
+
+    [RedisFact]
+    public async Task Cancel_BeforeExecution_StillAbsentAfterOriginalDeadline()
+    {
+        var seen = new ConcurrentQueue<string>();
+        var host = Consumer((message, _) =>
+        {
+            seen.Enqueue(message.Payload);
+            return Task.CompletedTask;
+        }, o => o.MaxConcurrency = 1);
+        var queue = Queue(host);
+        await queue.EnqueueAsync("cancel", TimeSpan.FromMilliseconds(60), "id");
+        Assert.True(await queue.CancelAsync("id"));
+        Assert.False(await Db.HashExistsAsync(Keys.PayloadsHash, "id"));
+        Assert.Equal(0, await queue.GetDelayingCountAsync());
+
+        await queue.EnqueueAsync("later", TimeSpan.FromMilliseconds(120));
+        await host.StartAsync();
+        await UntilAsync(() => Task.FromResult(seen.Contains("later")));
+        Assert.Equal(["later"], seen.ToArray());
+    }
+
+    [RedisFact]
+    public async Task ProducerOnly_DoesNotStartWorkers_AndMissingCancelReturnsFalse()
+    {
+        var host = Producer();
+        Assert.Empty(host.Services.GetServices<IHostedService>());
+        Assert.False(await Queue(host).CancelAsync("absent"));
+        Assert.Equal(0, await Queue(host).GetReadyCountAsync());
+        Assert.Equal(0, await Queue(host).GetDeadLetterCountAsync());
+        Assert.Empty(await Admin(host).GetDeadLettersAsync());
+    }
+
+    [RedisFact]
+    public async Task Upsert_WritesLastPayloadAndReschedules()
+    {
+        var seen = new ConcurrentQueue<string>();
+        var subscriber = HostWith(services =>
+        {
+            services.AddSingleton<Func<DelayMessage<string>, CancellationToken, Task>>((msg, _) =>
             {
-                await host.StopAsync(cts.Token);
-            }
-            catch
-            {
-                /* ignore shutdown errors */
-            }
-
-            host.Dispose();
-
-            // Delete all keys for this queue
-            var db = _redis.GetDatabase();
-            var server = _redis.GetServer(_redis.GetEndPoints()[0]);
-            var keys = server.Keys(pattern: $"rdq:{queueName}:*").ToArray();
-            if (keys.Any()) await db.KeyDeleteAsync(keys);
-        }
-
-        return (host, queue, Cleanup);
+                seen.Enqueue(msg.Payload);
+                return Task.CompletedTask;
+            });
+            services.AddDelayQueueConsumer<string, Handler>(Configure);
+        });
+        Assert.Null(subscriber.Services.GetService<IDelayQueue<string>>());
+        var producer = Queue(Producer());
+        await producer.EnqueueAsync("old", TimeSpan.FromHours(1), "upsert");
+        await producer.EnqueueAsync("new", TimeSpan.Zero, "upsert");
+        Assert.Equal(1, await producer.GetDelayingCountAsync());
+        await subscriber.StartAsync();
+        await UntilAsync(async () => await Db.HashLengthAsync(Keys.PayloadsHash) == 0);
+        Assert.Equal(["new"], seen.ToArray());
     }
 
-    private static DelayQueueOptions BuildOptions(string queueName) => new()
+    [RedisFact]
+    public async Task HandlerFailure_RetriesWithSameInstanceThenMovesToDlq()
     {
-        QueueName = queueName,
-        ConsumerGroup = "test-group",
-        ConsumerName = $"consumer-{Guid.NewGuid():N}",
-        PollingInterval = TimeSpan.FromMilliseconds(300),
-        ScanBatchSize = 50,
-        MaxRetries = 2,
-        StreamMaxLength = 1,
-        RetryBaseDelay = TimeSpan.FromMilliseconds(500),
-        PelClaimInterval = TimeSpan.FromSeconds(300) // disable during tests
-        
-    };
-
-    // ------------------------------------------------------------------
-    // Tests
-    // ------------------------------------------------------------------
-
-    [Fact]
-    public async Task Enqueue_ShouldTriggerHandler_AfterDelay()
-    {
-        var tcs = new TaskCompletionSource<DelayMessage<TestMessage>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var handler = new LambdaHandler<TestMessage>(msg =>
+        var deliveries = new ConcurrentQueue<DelayMessage<string>>();
+        var host = Consumer((msg, _) =>
         {
-            tcs.TrySetResult(msg);
+            deliveries.Enqueue(msg);
+            throw new InvalidOperationException("private business details");
+        }, o => o.MaxRetries = 2);
+        await host.StartAsync();
+        var queue = Queue(host);
+        var id = await queue.EnqueueAsync("failing", TimeSpan.Zero);
+        await UntilAsync(async () => await queue.GetDeadLetterCountAsync() == 1);
+        Assert.Equal([0, 1, 2], deliveries.Select(d => d.RetryCount).ToArray());
+        Assert.Single(deliveries.Select(d => d.DeliveryId).Distinct());
+        var dead = Assert.Single(await Admin(host).GetDeadLettersAsync());
+        Assert.Equal(id, dead.MessageId);
+        Assert.Equal("InvalidOperationException", dead.Reason);
+        Assert.Equal(0, await Db.HashLengthAsync(Keys.PayloadsHash));
+        Assert.Equal(0, (await Admin(host).GetStatisticsAsync()).PendingCount);
+        Assert.Equal(0, await queue.GetReadyCountAsync());
+    }
+
+    [RedisFact]
+    public async Task BatchEnqueue_AllChunksArriveWithUniqueIds()
+    {
+        var seen = new ConcurrentBag<DelayMessage<string>>();
+        var host = Consumer((msg, _) =>
+        {
+            seen.Add(msg);
             return Task.CompletedTask;
+        }, o =>
+        {
+            o.EnqueueBatchSize = 3;
+            o.ScanBatchSize = 7;
+            o.StreamMaxLength = 1;
         });
-
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            var before = DateTimeOffset.UtcNow;
-            await queue.EnqueueAsync(new TestMessage("hello"), TimeSpan.FromMilliseconds(600));
-
-            var received = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
-
-            Assert.Equal("hello", received.Payload.Text);
-            Assert.Equal(0, received.RetryCount);
-            // Should fire no earlier than scheduled
-            Assert.True(received.ExecuteAt >= before.AddMilliseconds(500),
-                $"ExecuteAt {received.ExecuteAt} is too early (before {before.AddMilliseconds(500)})");
-        }
-        finally
-        {
-            await cleanup();
-        }
+        var payloads = Enumerable.Range(0, 75).Select(n => $"item-{n}").ToArray();
+        await Queue(host).EnqueueBatchAsync(payloads.Select(p => (p, TimeSpan.Zero)));
+        await host.StartAsync();
+        await UntilAsync(async () => await Db.HashLengthAsync(Keys.PayloadsHash) == 0);
+        Assert.Equal(payloads.Order(), seen.Select(d => d.Payload).Order());
+        Assert.Equal(payloads.Length, seen.Select(d => d.MessageId).Distinct().Count());
     }
-
-    [Fact]
-    public async Task Cancel_BeforeExecution_ShouldPreventHandler()
-    {
-        var handlerCalled = false;
-        var handler = new LambdaHandler<TestMessage>(_ =>
-        {
-            handlerCalled = true;
-            return Task.CompletedTask;
-        });
-
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            await queue.EnqueueAsync(new TestMessage("cancel-me"), TimeSpan.FromSeconds(30),
-                messageId: "cancel-test-msg");
-
-            var cancelled = await queue.CancelAsync("cancel-test-msg");
-            Assert.True(cancelled, "Cancel should return true.");
-
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            Assert.False(handlerCalled, "Handler must NOT be called for cancelled message.");
-        }
-        finally
-        {
-            await cleanup();
-        }
-    }
-
-    [Fact]
-    public async Task Cancel_NonExistentMessage_ReturnsFalse()
-    {
-        var handler = new LambdaHandler<TestMessage>(_ => Task.CompletedTask);
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            var result = await queue.CancelAsync("does-not-exist");
-            Assert.False(result);
-        }
-        finally
-        {
-            await cleanup();
-        }
-    }
-
-    [Fact]
-    public async Task SameMessageId_ShouldUpsert_FireOnlyOnce()
-    {
-        var callCount = 0;
-        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var handler = new LambdaHandler<TestMessage>(_ =>
-        {
-            if (Interlocked.Increment(ref callCount) == 1) tcs.TrySetResult();
-            return Task.CompletedTask;
-        });
-
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            // Same ID twice → upsert, should fire only once
-            await queue.EnqueueAsync(new TestMessage("v1"), TimeSpan.FromMilliseconds(800), messageId: "upsert-id");
-            await queue.EnqueueAsync(new TestMessage("v2"), TimeSpan.FromMilliseconds(800), messageId: "upsert-id");
-
-            // Wait for it to fire
-            await tcs.Task.WaitAsync(TimeSpan.FromSeconds(6));
-            // Extra time to see if it fires a second time
-            await Task.Delay(TimeSpan.FromSeconds(2));
-
-            Assert.Equal(1, callCount);
-        }
-        finally
-        {
-            await cleanup();
-        }
-    }
-
-    [Fact]
-    public async Task FailingHandler_ShouldRetryThenMoveToDlq()
-    {
-        var attempts = 0;
-        var handler = new LambdaHandler<TestMessage>(_ =>
-        {
-            Interlocked.Increment(ref attempts);
-            throw new InvalidOperationException("always fail");
-        });
-
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            await queue.EnqueueAsync(new TestMessage("fail"), TimeSpan.FromMilliseconds(400));
-
-            // MaxRetries=2 → 3 attempts, waits: 400ms + 500ms + 1000ms + buffer
-            await Task.Delay(TimeSpan.FromSeconds(10));
-
-            Assert.Equal(3, attempts); // original + 2 retries
-            var dlq = await queue.GetDeadLetterCountAsync();
-            Assert.True(dlq >= 1, $"Expected ≥1 DLQ entry, got {dlq}");
-        }
-        finally
-        {
-            await cleanup();
-        }
-    }
-
-    [Fact]
-    public async Task BatchEnqueue_ShouldDeliverAllMessages()
-    {
-        var received = new System.Collections.Concurrent.ConcurrentBag<string>();
-        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var handler = new LambdaHandler<TestMessage>(msg =>
-        {
-            received.Add(msg.Payload.Text);
-            if (received.Count == 3) tcs.TrySetResult();
-            return Task.CompletedTask;
-        });
-
-        var (_, queue, cleanup) = await BuildAndStartAsync(handler, NewQueueName());
-        try
-        {
-            await queue.EnqueueBatchAsync(
-            [
-                (new TestMessage("a"), TimeSpan.FromMilliseconds(500)),
-                (new TestMessage("b"), TimeSpan.FromMilliseconds(600)),
-                (new TestMessage("c"), TimeSpan.FromMilliseconds(700)),
-            ]);
-
-            await tcs.Task.WaitAsync(TimeSpan.FromSeconds(8));
-
-            Assert.Equal(3, received.Count);
-            Assert.Contains("a", received);
-            Assert.Contains("b", received);
-            Assert.Contains("c", received);
-        }
-        finally
-        {
-            await cleanup();
-        }
-    }
-}
-
-// ------------------------------------------------------------------
-// Helpers
-// ------------------------------------------------------------------
-
-public record TestMessage(string Text);
-
-internal sealed class LambdaHandler<T> : IDelayMessageHandler<T>
-{
-    private readonly Func<DelayMessage<T>, Task> _func;
-    public LambdaHandler(Func<DelayMessage<T>, Task> func) => _func = func;
-    public Task HandleAsync(DelayMessage<T> message, CancellationToken ct) => _func(message);
 }

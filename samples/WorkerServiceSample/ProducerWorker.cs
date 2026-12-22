@@ -6,19 +6,19 @@ namespace DelayQ.Sample;
 public class ProducerWorker : BackgroundService
 {
     private readonly IDelayQueue<OrderMessage> _queue;
+    private readonly IDelayQueue<PaymentReminder> _reminders;
     private readonly ILogger<ProducerWorker> _logger;
 
-    public ProducerWorker(IDelayQueue<OrderMessage> queue, ILogger<ProducerWorker> logger)
+    public ProducerWorker(IDelayQueue<OrderMessage> queue, IDelayQueue<PaymentReminder> reminders,
+        ILogger<ProducerWorker> logger)
     {
         _queue = queue;
+        _reminders = reminders;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Give the hosted service time to load Lua scripts
-        await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
-
         _logger.LogInformation("[Producer] Enqueueing test messages...");
 
         // Normal message: fires in 5 seconds
@@ -26,6 +26,7 @@ public class ProducerWorker : BackgroundService
             new OrderMessage("order-001", 99.99m, "USD"),
             delay: TimeSpan.FromSeconds(5));
         _logger.LogInformation("[Producer] Enqueued order-001 → id={Id}, fires in 5s", id1);
+        await _reminders.EnqueueAsync(new PaymentReminder("order-001"), TimeSpan.FromSeconds(3), ct: stoppingToken);
 
         // Cancellable message: fires in 30 seconds but we'll cancel it
         var id2 = await _queue.EnqueueAsync(

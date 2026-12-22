@@ -9,6 +9,9 @@ public sealed class DelayMessage<T>
     /// <summary>Unique identifier for the message.</summary>
     public required string MessageId { get; init; }
 
+    /// <summary>Identifies one enqueue across its retries. Null for messages written by older clients.</summary>
+    public string? DeliveryId { get; init; }
+
     /// <summary>The deserialized message payload.</summary>
     public required T Payload { get; init; }
 

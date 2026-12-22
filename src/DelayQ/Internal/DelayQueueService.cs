@@ -4,77 +4,92 @@ using StackExchange.Redis;
 
 namespace DelayQ.Internal;
 
-/// <summary>
-/// IHostedService that orchestrates the ScanWorker and ConsumerWorker for a single queue.
-/// Registered once per AddDelayQueueConsumer call.
-/// </summary>
-internal sealed class DelayQueueService<T> : BackgroundService
+/// <summary>Supervises all loops, including each handler slot. An unexpected exit stops its siblings.</summary>
+internal sealed class DelayQueueService<T>(
+    IConnectionMultiplexer redis,
+    DelayQueueOptions options,
+    IDelayMessageHandler<T> handler,
+    ILogger<DelayQueueService<T>> logger,
+    IHostApplicationLifetime? lifetime) : BackgroundService
 {
-    private readonly IConnectionMultiplexer _redis;
-    private readonly DelayQueueOptions _options;
-    private readonly IDelayMessageHandler<T> _handler;
-    private readonly ILogger<DelayQueueService<T>> _logger;
-
-    public DelayQueueService(
-        IConnectionMultiplexer redis,
-        DelayQueueOptions options,
-        IDelayMessageHandler<T> handler,
-        ILogger<DelayQueueService<T>> logger)
-    {
-        _redis = redis;
-        _options = options;
-        _handler = handler;
-        _logger = logger;
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Yield to prevent blocking host.StartAsync() if initialization completes synchronously
         await Task.Yield();
+        // Stop handlers through CancelAsync below so their callbacks can't throw into Host.StopAsync.
+        using var stopping = new CancellationTokenSource();
+        var ct = stopping.Token;
+        var keys = new RedisKeyHelper(options);
+        var db = redis.GetDatabase();
+        var scanner = new ScanWorker(db, options, keys, logger);
+        using var consumer = new ConsumerWorker<T>(db, options, keys, handler, logger);
+        await RunWithRecoveryAsync(consumer.EnsureGroupAsync, stoppingToken, once: true);
+        stoppingToken.ThrowIfCancellationRequested();
 
-        // Pre-load Lua scripts onto the Redis server for best performance
-        var server = GetFirstServer();
-        LoadedLuaScript fetchScript, enqueueScript, cancelScript;
+        logger.LogInformation("[DelayQ:{Queue}] Started consumer {Consumer} in group {Group}.",
+            options.QueueName, consumer.Name, options.ConsumerGroup);
+        Action notifyReader = consumer.NotifyReady;
+        var tasks = new List<Task>
+        {
+            RunWithRecoveryAsync(() => scanner.ScanAndWaitAsync(notifyReader, ct), ct),
+            RunWithRecoveryAsync(() => consumer.ReadOnceAsync(ct), ct),
+            RunWithRecoveryAsync(() => consumer.RenewOnceAsync(ct), ct,
+                maxBackoffMs: (int)Math.Clamp(options.PelClaimAfter.TotalMilliseconds / 6, 1, 5000))
+        };
+        for (var i = 0; i < options.MaxConcurrency; i++)
+            tasks.Add(RunWithRecoveryAsync(() => consumer.ProcessOnceAsync(ct), ct));
+
+        var shutdown = Task.Delay(Timeout.Infinite, stoppingToken);
+        var first = await Task.WhenAny(tasks.Append(shutdown));
+        if (!stoppingToken.IsCancellationRequested)
+        {
+            // Notify the host before draining. A handler may ignore its cancellation token.
+            logger.LogCritical(first.Exception, "[DelayQ:{Queue}] A worker stopped unexpectedly.", options.QueueName);
+            lifetime?.StopApplication();
+        }
+        try { await stopping.CancelAsync(); }
+        catch (AggregateException ex)
+        {
+            // A user callback must not hide the worker fault or skip draining the other slots.
+            logger.LogError(ex, "[DelayQ:{Queue}] A shutdown callback failed.", options.QueueName);
+        }
         try
         {
-            fetchScript = await LuaScript.Prepare(LuaScripts.FetchDueMessages).LoadAsync(server);
-            enqueueScript = await LuaScript.Prepare(LuaScripts.EnqueueMessage).LoadAsync(server);
-            cancelScript = await LuaScript.Prepare(LuaScripts.CancelMessage).LoadAsync(server);
+            await Task.WhenAll(tasks);
         }
-        catch (Exception ex)
-        {
-            _logger.LogCritical(ex, "[DelayQ:{Queue}] Failed to load Lua scripts. Service will not start.", _options.QueueName);
-            return;
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
 
-        var keys = new RedisKeyHelper(_options.QueueName);
-
-        var scanWorker = new ScanWorker(_redis, _options, keys, fetchScript, _logger);
-        var consumerWorker = new ConsumerWorker<T>(_redis, _options, keys, _handler, _logger);
-
-        // Store loaded scripts so the producer can reuse them (via IDelayQueue<T>)
-        // The scripts are stored in the InternalHolder so the DI-registered producer can use them.
-        LuaScriptHolder.Register(_options.QueueName, enqueueScript, cancelScript);
-
-        _logger.LogInformation("[DelayQ:{Queue}] DelayQueueService starting.", _options.QueueName);
-
-        // Run ScanWorker and ConsumerWorker concurrently
-        await Task.WhenAll(
-            scanWorker.RunAsync(stoppingToken),
-            consumerWorker.RunAsync(stoppingToken));
-
-        _logger.LogInformation("[DelayQ:{Queue}] DelayQueueService stopped.", _options.QueueName);
+        if (!stoppingToken.IsCancellationRequested)
+            throw new InvalidOperationException($"DelayQ worker for '{options.QueueName}' stopped unexpectedly.");
     }
 
-    private IServer GetFirstServer()
+    private async Task RunWithRecoveryAsync(Func<Task> step, CancellationToken ct,
+        bool once = false, int maxBackoffMs = 5000)
     {
-        foreach (var endpoint in _redis.GetEndPoints())
+        var initialDelay = Math.Min(100, maxBackoffMs);
+        var delayMs = initialDelay;
+        while (!ct.IsCancellationRequested)
         {
-            var server = _redis.GetServer(endpoint);
-            if (server.IsConnected && !server.IsReplica)
-                return server;
+            try
+            {
+                await step();
+                if (once) return;
+                // A successful iteration breaks a series of consecutive transient failures.
+                delayMs = initialDelay;
+            }
+            catch (Exception ex) when (IsTransient(ex))
+            {
+                // Never translate a Redis failure into a business retry. An unconfirmed entry stays in the PEL.
+                logger.LogWarning(ex, "[DelayQ:{Queue}] Redis operation interrupted. Retrying in {Delay} ms.",
+                    options.QueueName, delayMs);
+                await Task.Delay(TimeSpan.FromMilliseconds(delayMs), options.TimeProvider, ct);
+                delayMs = Math.Min(delayMs * 2, maxBackoffMs);
+            }
         }
-        // Fallback to first endpoint (e.g., sentinel failover)
-        return _redis.GetServer(_redis.GetEndPoints()[0]);
     }
+
+    internal static bool IsTransient(Exception ex) =>
+        ex is RedisConnectionException or RedisTimeoutException ||
+        ex is RedisServerException && ex.Message.Split(' ', 2)[0] is
+            "NOGROUP" or "LOADING" or "TRYAGAIN" or "READONLY" or "CLUSTERDOWN" or
+            "BUSY" or "MASTERDOWN" or "NOREPLICAS";
 }
