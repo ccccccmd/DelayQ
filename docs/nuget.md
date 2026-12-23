@@ -1,10 +1,10 @@
 # DelayQ
 
-Schedule .NET messages in Redis with cancellation, retries, dead letters and recovery of unacknowledged work. DelayQ supports .NET 8, 9, 10 and 11 and uses Redis Streams, sorted sets and Lua.
+DelayQ schedules messages in Redis for .NET 8, 9, 10 and 11. Workers reclaim abandoned deliveries, retry failures and send messages to a dead-letter queue when retries run out. Use Redis 5.0 or later with Streams, sorted sets and Lua.
 
 ## Register queues
 
-Set `ConnectionStrings__Redis` to your Redis endpoint. Omit `UseRedis` to reuse an unkeyed `IConnectionMultiplexer` singleton registered by your application.
+Set `ConnectionStrings__Redis` to your Redis endpoint. To reuse your app's unkeyed `IConnectionMultiplexer` singleton, omit `UseRedis`.
 
 ```csharp
 using DelayQ;
@@ -34,19 +34,25 @@ public sealed class OrderHandler(ILogger<OrderHandler> logger) : IDelayMessageHa
 }
 ```
 
-Add another `q.AddQueue<TMessage, THandler>()` for each message type or call `q.AddHandlersFromAssemblyContaining<Program>()` to discover public handlers. Explicit registrations take precedence within that call. Scanning a message type already registered in a previous call fails. For multiple queues of the same type, specify distinct names explicitly.
+Call `AddQueue` per queue or scan public handlers with `q.AddHandlersFromAssemblyContaining<Program>()`. The scan skips explicit registrations in the same `AddDelayQ` call. A conflict with an earlier call fails registration. For multiple queues of one type, name and register each explicitly.
 
-Each queue has its own concurrency limit. `UseRedis` shares one private connection per `AddDelayQ` call and root service provider. The container creates it on first use and disposes it on shutdown.
+Concurrency limits apply per queue. With `UseRedis`, each root container opens one private connection per `AddDelayQ` call on first use and disposes it on shutdown.
 
-Inject `IDelayQueue<OrderTimeout>` to schedule or cancel a message.
+## Schedule and cancel an order check
+
+Inject `IDelayQueue<OrderTimeout>` as `queue`. Cancel the check when the customer pays.
 
 ```csharp
 await queue.EnqueueAsync(new OrderTimeout("A42"), TimeSpan.FromMinutes(30), "timeout-A42");
 bool cancelled = await queue.CancelAsync("timeout-A42");
 ```
 
-Use one consumer group per queue and make handlers idempotent. Only scheduled messages can be replaced or cancelled. For Redis Cluster, enable `UseClusterHashTag` consistently on every application before writing to a new queue.
+Reusing `timeout-A42` replaces a scheduled check. Once it reaches the stream, cancellation cannot stop it. Delivery is at least once. Make the handler idempotent by closing only orders still awaiting payment.
 
-Stop previous workers before upgrading. Keep the existing group and grant access to the new `inflight` hash. Drain legacy unread and pending messages before replaying dead letters. Script caching uses `EVAL`, `SCRIPT LOAD` and `EVALSHA`. Set `UseScriptCache = false` for accounts restricted to `EVAL` for scripting.
+## Redis setup and upgrades
 
-See the [project guide](https://github.com/ccccccmd/DelayQ#readme) for deployment, compatibility and recovery details.
+- All replicas of a queue must share one consumer group.
+- For Redis Cluster, enable `UseClusterHashTag` everywhere before the first write. It changes the queue's keys.
+- Script caching requires `EVAL`, `SCRIPT LOAD` and `EVALSHA`. For EVAL-only accounts, set `UseScriptCache = false`.
+
+When [upgrading](https://github.com/ccccccmd/DelayQ#upgrade-an-existing-queue), stop old workers first. Keep the group and grant access to the new `inflight` hash. Drain old unread and pending messages before replaying dead letters.

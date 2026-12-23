@@ -2,7 +2,7 @@
 
 <img src="delayq-logo.png" alt="DelayQ logo" width="80" align="right" />
 
-DelayQ is a Redis-backed delay queue for .NET 8, 9, 10 and 11. Schedule order timeouts and reminders, then process them in your app or in a separate worker.
+DelayQ is a Redis-backed delay queue for .NET 8, 9, 10 and 11. Schedule an order check for 30 minutes after checkout and cancel it when the customer pays. Run the worker in your app or separately.
 
 [Quick start](#quick-start) · [Worker sample](samples/WorkerServiceSample) · [Upgrade guide](#upgrade-an-existing-queue) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md) · [中文指南](docs/guide.zh-CN.md)
 
@@ -13,7 +13,7 @@ DelayQ is a Redis-backed delay queue for .NET 8, 9, 10 and 11. Schedule order ti
   <img src="diagram/architecture.light.svg" width="100%" alt="A producer schedules messages in Redis. A worker moves due messages to the ready stream, reads new entries or reclaims idle ones, and runs the handler. Successful deliveries are acknowledged. Failures are rescheduled or sent to dead letters for manual replay.">
 </picture>
 
-The worker runs the scheduler and the consumer. A Lua script moves due messages into the ready stream. The consumer renews active leases and reclaims abandoned work. Delivery is **at least once**, so make handlers idempotent. See [delivery and recovery](#delivery-and-recovery) for failure and cancellation behavior.
+The producer stores messages in a Redis hash and due times in a sorted set. A Lua script moves due messages to a Redis Stream. Workers renew active leases and reclaim idle entries after a crash. [Delivery is at least once](#delivery-and-recovery), so handlers must be idempotent.
 
 ## Quick start
 
@@ -23,7 +23,7 @@ Use Redis 5.0 or later with Streams and Lua. Give each environment an isolated d
 dotnet add package DelayQ
 ```
 
-For unreleased changes, reference [the project](src/DelayQ/DelayQ.csproj) directly. In a .NET Worker Service, set `ConnectionStrings__Redis` to your Redis endpoint. The [sample](samples/WorkerServiceSample) uses `localhost:6379` in Development.
+In a .NET Worker Service, set `ConnectionStrings__Redis` to your Redis endpoint. The [sample](samples/WorkerServiceSample) uses `localhost:6379` in Development. To try unreleased changes, reference [DelayQ.csproj](src/DelayQ/DelayQ.csproj) directly.
 
 ```csharp
 using DelayQ;
@@ -54,7 +54,7 @@ public sealed class OrderHandler(ILogger<OrderHandler> logger) : IDelayMessageHa
 }
 ```
 
-Inject `IDelayQueue<OrderTimeout>` into a service. A producer can enqueue as soon as the connection is available, including before hosted services start.
+Inject `IDelayQueue<OrderTimeout>` as `queue`. Once Redis is connected, you can enqueue messages before hosted services start.
 
 ```csharp
 string id = await queue.EnqueueAsync(new OrderTimeout("A42"), TimeSpan.FromMinutes(30), "timeout-A42");
@@ -67,7 +67,7 @@ await queue.EnqueueBatchAsync([
 
 ## Multiple queues
 
-Call `AddQueue<TMessage, THandler>()` for each queue, or scan an assembly for public, concrete handlers. This example keeps the existing order queue and discovers the other handlers in the same assembly.
+Call `AddQueue<TMessage, THandler>()` per queue or scan an assembly for public, concrete handlers. Here the order queue runs up to four handlers at once. Each discovered queue runs up to two.
 
 ```csharp
 builder.Services.AddDelayQ(q =>
@@ -84,18 +84,27 @@ builder.Services.AddDelayQ(q =>
 });
 ```
 
-- `UseRedis` creates one private connection on first use per `AddDelayQ` call and root service provider. The container disposes it. Omit `UseRedis` to reuse the application's unkeyed `IConnectionMultiplexer` singleton. A failed initial connection can prevent workers from starting.
-- Shared properties apply first, followed by `ConfigureDefaults` callbacks in declaration order and then the queue's overrides. Change the options passed to each callback. The builder is frozen by then. Ten queues at four slots each can run 40 handlers in one process.
-- Scanning uses the message type's simple name. Preserve existing Redis names when migrating. Explicit registrations take precedence within the same call, regardless of order. A scan that would add a queue for a previously registered type fails. Register multiple queues for one type explicitly with distinct names.
-- The [Worker sample](samples/WorkerServiceSample/Program.cs) checks [defaults and overrides](samples/WorkerServiceSample/appsettings.json) at startup. Unknown options and unmatched message names stop startup. New public handlers can use the defaults without editing `Program.cs`.
+### Registration and defaults
 
-Register a concrete handler with a public constructor or supply a factory for it. A handler must not depend on its own `IDelayMessageHandler<T>` alias. Explicit registration avoids assembly scanning. Full trimming and Native AOT compatibility have not been verified.
+Scanning uses the message type's simple name as the queue name. Explicit registrations take precedence within one `AddDelayQ` call, regardless of order. A scan fails if it tries to register a type from an earlier call. For several queues of one type, name and register each explicitly.
+
+DelayQ applies `q.MaxConcurrency` and `q.MaxRetries` first, then runs `ConfigureDefaults` callbacks in order. The queue's callback runs last. Inside a callback, edit the options `o`. Changing the builder `q` throws an exception.
+
+The [Worker sample](samples/WorkerServiceSample/Program.cs) looks up [overrides](samples/WorkerServiceSample/appsettings.json) by message type. `DelayQ:Queues:OrderMessage` sets the queue name to `order-timeout`. Unknown options and unmatched message types prevent startup.
+
+Handlers need a public constructor or a registered factory. Injecting the handler's own `IDelayMessageHandler<T>` alias creates a cycle. Explicit registration avoids scanning. Full trimming and Native AOT remain unverified.
+
+### Connections and concurrency
+
+With `UseRedis`, queues in one `AddDelayQ` call share a private connection. Each root container opens it on first use and disposes it on shutdown. A failed connection can prevent startup. To share the application's unkeyed `IConnectionMultiplexer` singleton across calls, omit `UseRedis`.
+
+`MaxConcurrency` applies per queue and replica. Ten queues set to four can run 40 handlers at once in one process.
 
 ## Choose a deployment
 
-`AddQueue` and scanning register both roles. To split roles, use `q.AddProducer<TMessage>()` in the API and `q.AddConsumer<TMessage, THandler>()` in the worker. Keep the same queue name, prefix, group and JSON configuration in both processes.
+`AddQueue` and scanning register both roles. To split them, use `q.AddProducer<TMessage>()` in the API and `q.AddConsumer<TMessage, THandler>()` in the worker. Match the queue name, key prefix, consumer group and JSON settings across processes.
 
-The original `AddDelayQueue`, `AddDelayQueueProducer` and `AddDelayQueueConsumer` methods remain available. The following processes each supply their own `IConnectionMultiplexer` through dependency injection.
+The original `AddDelayQueue`, `AddDelayQueueProducer` and `AddDelayQueueConsumer` methods still work. Here each process supplies its own `IConnectionMultiplexer` through dependency injection.
 
 ```csharp
 // API process
@@ -113,7 +122,7 @@ services.AddDelayQueueConsumer<OrderTimeout, OrderHandler>(o =>
 });
 ```
 
-For multiple queues carrying the same message type, use distinct names and resolve by name. Unkeyed resolution is available when there is a single matching queue.
+Resolve services by queue name when several queues match a message type and role. A single match allows unkeyed injection.
 
 ```csharp
 var producer = provider.GetRequiredKeyedService<IDelayQueue<OrderTimeout>>("order-timeout-quickstart");
@@ -124,12 +133,35 @@ var page = await admin.GetDeadLettersAsync(count: 25);
 
 ## Delivery and recovery
 
-- **At least once.** A worker may crash after applying a business change and before confirming it. Make the handler idempotent. Redis durability, failover and eviction settings affect delivery. Retain enough memory for the backlog and dead letters.
-- **One group per physical queue.** Multiple worker replicas may use the same group. A conflicting group stops processing to protect its entries. Use separate queues for fan-out.
-- **Message identity.** A supplied `MessageId` updates an existing schedule. Cancellation only applies while scheduled. A new enqueue gets a fresh `DeliveryId` that survives retries. A prior in-flight attempt may still run. It cannot overwrite or delete the newer schedule. A superseded failure is recorded in the DLQ.
-- **Recovery.** Workers renew active entries and reclaim idle ones. A reader hands each batch to the worker after verifying ownership. Pending and new work share the available slots. Losing a lease cancels the affected handler. Shutdown leaves interrupted work pending. A retry preserves the original payload and writes its schedule before acknowledging the original. Redis script errors do not roll back earlier commands, so use dedicated keys with consistent types and permissions.
-- **Batching.** Each call sends bounded chunks. An exception or cancellation may leave earlier chunks committed. Batch items get generated IDs. For safe resubmission, use explicit business IDs with individual enqueues and idempotent handlers.
-- **Operations.** `GetReadyCountAsync` counts unread entries. Pending work is reported separately. Redis errors propagate. The [group lag](https://redis.io/docs/latest/commands/xinfo-groups/) fallback scans a fixed range in pages, which can be expensive on large old queues. Inspect dead letters using the exclusive `afterId` cursor. `ReplayAsync(entryId)` starts a new delivery unless there is an active message with that ID. `DeleteDeadLetterAsync(entryId)` permanently removes the selected record. Limit access to these APIs and their raw payloads.
+A worker can crash after closing an order but before acknowledging the message. Another worker can run the handler again. Make the update conditional on the order still awaiting payment.
+
+All replicas of a queue must share one consumer group. A conflicting group stops processing. Use separate queues for independent subscribers.
+
+### Rescheduling and cancellation
+
+| Action | Result |
+| --- | --- |
+| Reuse a scheduled `MessageId` | The new payload and due time replace the old ones. |
+| Reuse it after the message reaches the stream | The earlier handler can still run. It cannot overwrite or delete the new schedule. If it fails, the worker records a dead letter with reason `superseded`. |
+| Call `CancelAsync("timeout-A42")` | The call returns `true` only if it removed a schedule. Deliveries already in the stream can still run. |
+| Retry a failed delivery | The worker schedules the original payload before acknowledging the failed attempt. Retries keep the `DeliveryId`. Each new enqueue or replay gets a new one. |
+
+`EnqueueBatchAsync` generates IDs and writes in chunks. Failure or cancellation can leave earlier chunks in Redis. For safe resubmission, use individual `EnqueueAsync` calls with stable business IDs and idempotent handlers.
+
+### Interrupted work
+
+The reader verifies ownership before handing off each batch. New and reclaimed messages share handler slots. Losing a lease triggers the handler's cancellation token. Shutdown leaves interrupted deliveries pending for recovery.
+
+Size Redis for the backlog and dead letters. Persistence, failover and eviction settings affect delivery. Check queue key types and permissions. A Lua error does not undo successful commands.
+
+### Queue statistics and dead letters
+
+`GetReadyCountAsync` counts unread entries. `GetStatisticsAsync` reports entries awaiting acknowledgement in `PendingCount`. Both calls propagate Redis errors. Without [group lag](https://redis.io/docs/latest/commands/xinfo-groups/), DelayQ counts unread entries in pages up to a fixed stream ID. Poll less often on large backlogs.
+
+`GetDeadLettersAsync` returns the oldest entries first. Pass the last `EntryId` as `afterId` for the next page. Restrict access to raw payloads.
+
+- `ReplayAsync(entryId)` starts a new delivery and removes the dead letter. It returns `false` if the entry is missing, the payload is invalid or the message ID is still active.
+- `DeleteDeadLetterAsync(entryId)` permanently removes that entry.
 
 ## Settings
 
@@ -141,23 +173,27 @@ var page = await admin.GetDeadLettersAsync(count: 25);
 | `ScanBatchSize`, `EnqueueBatchSize` | 200 each | At most 1,000 items per script |
 | `MaxBatchPayloadBytes` | 1 MiB | Soft limit per enqueue, scan or handoff script. Larger messages are handled individually |
 | `ConsumeBatchSize`, `MaxConcurrency` | 10, processor count | The initial read uses free handler slots. Ownership transfers use batches of at most 64 entries |
-| `PelClaimAfter`, `PelClaimInterval` | 60 s, 30 s | Renew every third of the idle threshold. Allow for Redis and process pauses |
+| `PelClaimAfter`, `PelClaimInterval` | 60 s, 30 s | Workers renew leases at one third of `PelClaimAfter`, about every 20 s by default. Allow for Redis and process pauses |
 | `MaxRetries`, `RetryBaseDelay`, `RetryMaxDelay` | 3, 5 s, 1 day | Exponential backoff. Zero retries routes the first failure to dead letters |
-| `UseRetryJitter`, `RetryDelayProvider` | false, null | Optional 50–100% jitter. A custom policy receives the one-based retry number and exception. Return null to stop |
+| `UseRetryJitter`, `RetryDelayProvider` | false, null | Jitter picks 50% to 100% of the capped delay. A custom policy receives the retry number starting at 1 and the exception. Return `null` to stop |
 | `UseClusterHashTag` | false | Enable before using a new Redis Cluster queue |
-| `UseScriptCache` | true | Allow `EVAL`, `SCRIPT LOAD` and `EVALSHA`. Set to false for servers that only allow `EVAL` for scripting |
+| `UseScriptCache` | true | The client reloads scripts after a cache reset. Allow `EVAL`, `SCRIPT LOAD` and `EVALSHA`. Set to false for EVAL-only accounts |
 | `TimeProvider`, `JsonOptions` | System clock, web defaults | Use UTC and synchronize clocks across hosts |
 
 The `DelayQ` meter and activity source expose counters, handler duration, scheduling lag and correlated producer/consumer spans. See the [options](src/DelayQ/DelayQueueOptions.cs) and [telemetry](src/DelayQ/Internal/DelayQueueTelemetry.cs).
 
 ## Upgrade an existing queue
 
-1. Stop old workers before starting this code. Keep the old key prefix, queue name, consumer group and JSON contract. Existing messages without a delivery ID are supported. Missing groups are rebuilt at `0-0` and may redeliver retained history from older versions.
-2. `StreamMaxLength` and `ScanLockExpiry` remain for source compatibility. Workers no longer trim unconfirmed entries by length or use a scan lock. Review memory limits and retained history before switching.
-3. Keep the existing `rdq:orders:delay`, `rdq:orders:payloads`, `rdq:orders:ready` and `rdq:orders:dlq` keys. The new `rdq:orders:inflight` hash tracks all ready and pending versions of each ID. Allow access to it and include it in migrations. Pre-upgrade stream entries are indexed when first delivered or reclaimed. Drain old unread and pending work before enabling manual replay.
-4. Enabling [hash tags](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#hash-tags) changes the pattern to `rdq:{orders}:*`. Drain or migrate all five keys, including pending work and dead letters, before switching all processes together. No keys are copied automatically.
-5. Check permissions with the service account. Redis 7+ can preflight key commands inside Lua. Older servers need complete grants before rollout. The default script cache recovers after a server cache reset. Use `UseScriptCache = false` for EVAL-only accounts.
-6. On .NET 11 a failed background service can also surface through [Host.StopAsync or RunAsync](https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure). Record the original worker failure during shutdown.
+Read the [breaking changes](CHANGELOG.md#breaking-changes) before upgrading. **Stop all old workers for a queue before starting 1.0.0 workers.**
+
+1. Keep the queue name, key prefix, consumer group and JSON settings. DelayQ can read messages without a `DeliveryId`. If the group is missing, workers recreate it at `0-0` and can redeliver retained history.
+2. Check Redis memory limits. Workers delete acknowledged entries and never trim unacknowledged work by length. They no longer use a scan lock. `StreamMaxLength` and `ScanLockExpiry` have no effect.
+3. For the `orders` queue, keep `rdq:orders:delay`, `rdq:orders:payloads`, `rdq:orders:ready` and `rdq:orders:dlq`. Grant access to `rdq:orders:inflight`, a new hash tracking ready and pending entries by message ID.
+4. Test the service account before rollout. Redis 7 and later can check command permissions inside Lua. On older servers, verify each operation with the account's actual grants.
+5. Enabling [Cluster hash tags](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#hash-tags) changes the keys to `rdq:{orders}:*`. Drain or migrate all five keys, including pending work and dead letters, before switching all processes together. DelayQ does not copy keys.
+6. Start the new workers. They add old entries to `inflight` on first read or reclaim. Drain old unread and pending entries before enabling manual replay.
+
+On .NET 11, [Host.StopAsync or RunAsync](https://learn.microsoft.com/dotnet/core/compatibility/extensions/11/ihost-runasync-stopasync-throw-backgroundservice-failure) can rethrow a background service exception during shutdown. Log the original worker error.
 
 ## Build and test
 
@@ -174,8 +210,15 @@ pwsh -File tests/run-redis.ps1 -NoBuild -ScriptCache
 pwsh -File tests/run-redis.ps1 -NoBuild -Benchmark
 ```
 
-Use the .NET 8, 9, 10 and 11 runtimes for the full matrix. Unit tests run without Redis. The script requires PowerShell 7.3+ and Docker. It starts one disposable server per invocation on a random loopback port and removes it afterwards. Do not point `DELAYQ_TEST_REDIS_PORT` at a shared instance.
+Install all four runtimes to test every target. Unit tests run without Redis. The script requires PowerShell 7.3 or later and Docker. Each invocation starts a disposable Redis container on a random loopback port and removes it on exit. Never point `DELAYQ_TEST_REDIS_PORT` at a shared instance.
 
-The default suite skips the special modes. `-Cluster` uses one Redis 7+ node owning all slots and does not simulate multi-node failover. `-Permissions` creates restricted accounts on Redis 7+. `-ScriptCache` clears only the disposable server's Lua cache while a handler is active. `-Benchmark` runs on the highest target and verifies queue state before reporting medians. See [benchmark workloads and metrics](docs/benchmarks.md).
+Run each of these checks separately.
+
+| Flag | What the script tests |
+| --- | --- |
+| `-Cluster` | One node owns all slots on Redis 7 or later. This test does not cover multi-node failover. |
+| `-Permissions` | Restricted accounts on Redis 7 or later. |
+| `-ScriptCache` | Recovery after the script clears the disposable server's Lua cache while a handler is running. |
+| `-Benchmark` | [Throughput and recovery](docs/benchmarks.md) on the highest target. The tests verify queue state before reporting medians. |
 
 [MIT license](LICENSE)
