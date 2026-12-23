@@ -697,8 +697,10 @@ public sealed class RecoveryTests : RedisTest
         Assert.Equal(0, calls);
         Assert.Equal(1, await Db.StreamLengthAsync(Keys.ReadyStream));
         Assert.Equal(json, await Db.HashGetAsync(Keys.PayloadsHash, "one"));
-        await queue.EnqueueAsync("two", TimeSpan.Zero);
-        await Assert.ThrowsAsync<RedisServerException>(() => Scanner().ScanOnceAsync());
+        // A zero delay can round up to the next millisecond. This single scan needs a due message.
+        await queue.EnqueueAsync("two", DateTimeOffset.UnixEpoch);
+        var scanError = await Assert.ThrowsAsync<RedisServerException>(() => Scanner().ScanOnceAsync());
+        Assert.Contains("DELAYQ_GROUP", scanError.Message);
         Assert.Equal(1, await queue.GetDelayingCountAsync());
     }
 
