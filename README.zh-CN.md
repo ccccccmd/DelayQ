@@ -2,11 +2,15 @@
 <h1 align="center">DelayQ</h1>
 <p align="center">基于 Redis 的延迟队列，支持 .NET 8、9、10 和 11。</p>
 <p align="center">
+  <a href="https://www.nuget.org/packages/DelayQ/"><img src="https://img.shields.io/nuget/v/DelayQ.svg?label=NuGet" alt="NuGet"></a>
+  <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml"><img src="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml/badge.svg?branch=main" alt="DelayQ CI"></a>
+</p>
+<p align="center">
   <a href="README.md" lang="en">English</a> ·
   <a href="https://ccccccmd.github.io/DelayQ/zh-CN/">官网</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="samples/WorkerServiceSample">Worker 示例</a> ·
-  <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml">持续集成</a> ·
+  <a href="https://github.com/ccccccmd/DelayQ/releases/tag/v1.0.0">发布说明</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -38,7 +42,11 @@ dotnet run --project samples/WorkerServiceSample --no-launch-profile -- --Connec
 
 ### 在应用中注册队列
 
-在 Worker Service 中引用 [DelayQ.csproj](src/DelayQ/DelayQ.csproj)。[正式版本](https://github.com/ccccccmd/DelayQ/releases)上架 NuGet.org 后，也可以运行 `dotnet add package DelayQ` 安装。
+在 Worker Service 项目目录中安装 [DelayQ 1.0.0](https://www.nuget.org/packages/DelayQ/1.0.0)。从早期源码版本升级前，先看[不兼容变更](CHANGELOG.md#breaking-changes)。
+
+```sh
+dotnet add package DelayQ --version 1.0.0
+```
 
 用环境变量 `ConnectionStrings__Redis` 传入连接字符串。Redis 需为 5.0 或更高版本，支持 Streams 和 Lua。不同环境使用独立的数据库或键前缀。
 

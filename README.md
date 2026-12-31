@@ -2,11 +2,15 @@
 <h1 align="center">DelayQ</h1>
 <p align="center">Redis-backed delay queues for .NET 8, 9, 10 and 11.</p>
 <p align="center">
+  <a href="https://www.nuget.org/packages/DelayQ/"><img src="https://img.shields.io/nuget/v/DelayQ.svg?label=NuGet" alt="NuGet"></a>
+  <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml"><img src="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml/badge.svg?branch=main" alt="DelayQ CI"></a>
+</p>
+<p align="center">
   <a href="README.zh-CN.md" lang="zh-CN">简体中文</a> ·
   <a href="https://ccccccmd.github.io/DelayQ/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="samples/WorkerServiceSample">Worker sample</a> ·
-  <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml">CI</a> ·
+  <a href="https://github.com/ccccccmd/DelayQ/releases/tag/v1.0.0">Release notes</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -38,7 +42,11 @@ Look for `Cancel order-002 → SUCCESS` and three attempts for `fail-me`. The ha
 
 ### Register a queue in your app
 
-Reference [DelayQ.csproj](src/DelayQ/DelayQ.csproj) from your Worker Service. Once a [release](https://github.com/ccccccmd/DelayQ/releases) is available on NuGet.org, you can install it with `dotnet add package DelayQ`.
+Install [DelayQ 1.0.0](https://www.nuget.org/packages/DelayQ/1.0.0) from your Worker Service project directory. If you use an earlier source build, review the [breaking changes](CHANGELOG.md#breaking-changes) before upgrading.
+
+```sh
+dotnet add package DelayQ --version 1.0.0
+```
 
 Set `ConnectionStrings__Redis` to an isolated Redis 5.0+ database with Streams and Lua, or use a unique key prefix for each environment.
 
