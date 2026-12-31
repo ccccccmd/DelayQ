@@ -32,6 +32,8 @@ class ReleaseTests(unittest.TestCase):
         self.package.write_bytes(self.archive(self.files))
         self.digest = hashlib.sha256(self.package.read_bytes()).hexdigest()
         (self.folder / "SHA256SUMS.txt").write_text(f"{self.digest}  {self.name}\n")
+        self.draft = {"isDraft": True, "tagName": self.tag,
+                      "assets": [{"name": self.name}, {"name": "SHA256SUMS.txt"}]}
 
     @staticmethod
     def archive(files):
@@ -56,10 +58,30 @@ class ReleaseTests(unittest.TestCase):
                 release.validate_tag(self.number, self.tag)
             with self.assertRaisesRegex(ValueError, "version"):
                 release.validate_tag(self.number, "v1.2.4")
+        with patch.object(release, "run", side_effect=["tag", self.sha, self.sha, "b" * 40]):
+            with self.assertRaisesRegex(ValueError, "tip of main"):
+                release.validate_tag(self.number, self.tag)
+
+    def test_stage_only_accepts_the_reviewed_draft(self):
+        args = (self.folder, self.tag, self.number, self.sha)
+        for change in ({"isDraft": False}, {"tagName": "v1.0.0"}, {"assets": []}):
+            with self.subTest(change=change), patch.object(
+                    release, "run", return_value=json.dumps({**self.draft, **change})) as gh:
+                with self.assertRaises(ValueError):
+                    release.verify_draft(*args, self.digest)
+                gh.assert_called_once()
+        with patch.object(release, "run", return_value=json.dumps(self.draft)) as gh:
+            with self.assertRaisesRegex(ValueError, "reviewed package"):
+                release.verify_draft(*args, "0" * 64)
+            checked = release.verify_draft(*args, self.digest)
+            self.assertIn("lib/net11.0/DelayQ.dll", checked)
+            (self.folder / "SHA256SUMS.txt").write_text("invalid")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                release.verify_draft(*args, self.digest)
+            self.assertEqual({call.args[2] for call in gh.call_args_list}, {"view", "download"})
 
     def test_promotion(self):
-        draft = json.dumps({"isDraft": True, "tagName": self.tag,
-                            "assets": [{"name": self.name}, {"name": "SHA256SUMS.txt"}]})
+        draft = json.dumps(self.draft)
         cases = [
             ("wrong digest", "0" * 64, self.files, False),
             ("modified library", self.digest, {**self.files, "lib/net11.0/DelayQ.dll": "other"}, False),

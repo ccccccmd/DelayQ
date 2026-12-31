@@ -1,9 +1,16 @@
-name: Publish GitHub release
-run-name: Publish ${{ inputs.tag }} after checking NuGet.org
+name: Publish DelayQ
+run-name: Publish ${{ inputs.tag }} to ${{ inputs.target }}
 
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Upload the reviewed draft to NuGet first, then publish on GitHub after indexing
+        type: choice
+        options:
+          - github
+          - nuget
+        required: true
       tag:
         description: Reviewed annotated tag (vX.Y.Z) at the tip of main
         type: string
@@ -32,7 +39,24 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Download and verify the reviewed draft
+        if: inputs.target == 'nuget'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: python3 scripts/release.py stage --tag "$TAG" --sha256 "$DIGEST"
+      - name: Upload the verified package to NuGet.org
+        if: inputs.target == 'nuget'
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${NUGET_API_KEY:?Configure the NUGET_API_KEY Actions secret}"
+          dotnet nuget push dist/nuget/DelayQ.*.nupkg --no-symbols \
+            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
       - name: Match the tag, draft and public NuGet package
+        if: inputs.target == 'github'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}

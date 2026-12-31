@@ -1,8 +1,8 @@
 # Release process · 发布流程
 
-A normal push builds and tests DelayQ. An annotated `vX.Y.Z` tag creates a GitHub draft after CI passes. A maintainer uploads that package to NuGet.org. A separate manual workflow verifies the public package before publishing the GitHub release.
+A normal push builds and tests DelayQ. An annotated `vX.Y.Z` tag creates a GitHub draft after CI passes. A maintainer runs [Publish DelayQ](https://github.com/ccccccmd/DelayQ/actions/workflows/publish.yml) twice, first to upload the reviewed package to NuGet.org and then to publish the GitHub release after verification.
 
-普通提交只构建和测试。推送带注释的 `vX.Y.Z` 标签，通过 CI 后生成 GitHub 草稿。维护者审核并上传 NuGet.org，最后手动运行工作流，核对线上包并公开 GitHub Release。仓库无需保存 NuGet 密钥。
+普通提交只构建和测试。推送带注释的 `vX.Y.Z` 标签，通过 CI 后生成 GitHub 草稿。维护者审核后分两次运行发布工作流，先上传 NuGet.org，再核对线上包并公开 GitHub Release。
 
 ## 1. Prepare · 准备
 
@@ -42,12 +42,16 @@ The tag build tests both Redis versions and the SDK 10 fallback. The draft reuse
 
 ## 3. Publish · 正式发布
 
-1. Confirm the package ID, version, owner and source commit. Upload the reviewed draft package via [NuGet.org](https://www.nuget.org/packages/manage/upload). Wait for indexing and test an exact-version install in a clean project.
-2. Open [Publish GitHub release](https://github.com/ccccccmd/DelayQ/actions/workflows/publish.yml) on `main`. Enter the tag and the SHA-256 of the downloaded **draft** package. The workflow checks the annotated tag, commit, draft assets and public NuGet contents. It ignores only NuGet's added signature when comparing package entries.
-3. Verify [Releases](https://github.com/ccccccmd/DelayQ/releases), the NuGet page and both [website links](website.md). Update installation links in both READMEs for the first public package.
+1. Confirm the package ID, version, owner and commit. Store a [NuGet push key](https://learn.microsoft.com/en-us/nuget/nuget-org/scoped-api-keys) scoped to `DelayQ` in the Actions secret `NUGET_API_KEY`. The first upload needs permission to create a new package. Only the upload step uses the key.
+2. Run **Publish DelayQ** on `main` with target `nuget`, the annotated tag and the SHA-256 of the **draft** package. The workflow verifies the tag, commit, draft attachments, digest and package metadata before pushing that exact file. If you uploaded the draft through [NuGet.org](https://www.nuget.org/packages/manage/upload), skip this step.
+3. Wait for NuGet indexing and test an exact-version install in a clean project. Run **Publish DelayQ** again with target `github` and the same tag and digest. It compares all package entries except NuGet's added signature before making the GitHub release public.
+4. Verify [Releases](https://github.com/ccccccmd/DelayQ/releases), the NuGet page and both [website links](website.md). Update installation links in both READMEs for the first public package.
 
-确认包名、版本、归属账号和源提交后，在 NuGet.org 上传审核过的草稿包。等待索引完成，在干净项目中按版本安装。然后在主分支手动运行发布工作流，输入标签和**草稿包**的 SHA-256。NuGet 会加入签名，工作流逐项核对其余内容。完成后检查 GitHub、NuGet 和官网。首次发布后同步更新两份 README 的安装链接。
+1. 确认包名、版本、归属账号和源提交。将仅限 `DelayQ` 的 NuGet 推送密钥保存为 Actions 密钥 `NUGET_API_KEY`。首次上传需要创建新包的权限。只有上传步骤使用该密钥。
+2. 在 `main` 上运行 **Publish DelayQ**，选择 `nuget`，输入标签和**草稿包**的 SHA-256。工作流检查标签、提交、附件、摘要和包元数据后上传原文件。如果已通过 NuGet.org 手动上传，跳过这一步。
+3. 等待 NuGet 索引完成，在干净项目中按版本安装。再运行一次 **Publish DelayQ**，选择 `github`，使用相同的标签和摘要。工作流逐项核对除 NuGet 新增签名外的全部文件，通过后公开 GitHub Release。
+4. 检查 GitHub、NuGet 和官网。首次发布后同步更新两份 README 的安装链接。
 
-If NuGet indexing is pending, retry only the manual workflow. A content mismatch requires investigation. Never replace published packages or move a published tag. Ship corrections as a new version.
+If NuGet indexing is pending, retry only the `github` step after indexing finishes. Investigate any mismatch. Never replace published packages or move a published tag. Ship corrections as a new version.
 
-NuGet 尚未完成索引时，等索引完成再重跑手动工作流。内容不一致时先查明原因。已发布的包和标签保持不变，修复另发新版本。
+NuGet 尚未完成索引时，等索引完成再重跑 `github` 步骤。内容不一致时先查明原因。已发布的包和标签保持不变，修复另发新版本。

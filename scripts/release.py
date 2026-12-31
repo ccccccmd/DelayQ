@@ -1,4 +1,4 @@
-"""Validate the CI package, create a draft, or promote the reviewed draft."""
+"""Validate the CI package, create a draft, stage its upload, or publish the release."""
 import argparse
 import hashlib
 import json
@@ -73,11 +73,11 @@ def validate_tag(number, tag):
     require(run("git", "cat-file", "-t", ref) == "tag", "Use an annotated tag")
     commit = run("git", "rev-parse", ref + "^{commit}")
     require(commit == run("git", "rev-parse", "HEAD"), "Tag must point to the checked-out commit")
-    subprocess.run(["git", "merge-base", "--is-ancestor", commit, "origin/main"], check=True)
+    require(commit == run("git", "rev-parse", "origin/main"), "Tag must point to the tip of main")
     return commit
 
 
-def publish(folder, tag, number, commit, expected):
+def verify_draft(folder, tag, number, commit, expected):
     require(re.fullmatch(r"[0-9a-fA-F]{64}", expected), "Specify the reviewed package SHA-256")
     name = f"DelayQ.{number}.nupkg"
     draft = json.loads(run("gh", "release", "view", tag, "--json", "isDraft,tagName,assets"))
@@ -90,9 +90,13 @@ def publish(folder, tag, number, commit, expected):
     require(digest == expected.lower(), "Draft differs from the reviewed package")
     require((folder / "SHA256SUMS.txt").read_text().strip() == f"{digest}  {name}",
             "Checksum file mismatch")
-    checked = contents(package, number, commit)
+    return contents(package, number, commit)
+
+
+def publish(folder, tag, number, commit, expected):
+    checked = verify_draft(folder, tag, number, commit, expected)
     # NuGet.org signs packages on ingestion. Compare each original entry instead of the ZIP bytes.
-    url = f"https://api.nuget.org/v3-flatcontainer/delayq/{number}/{name.lower()}"
+    url = f"https://api.nuget.org/v3-flatcontainer/delayq/{number}/delayq.{number}.nupkg"
     public = folder / "nuget.org.nupkg"
     with urllib.request.urlopen(url, timeout=30) as response:
         public.write_bytes(response.read())
@@ -102,7 +106,7 @@ def publish(folder, tag, number, commit, expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "draft", "publish"))
+    parser.add_argument("action", choices=("check", "draft", "stage", "publish"))
     parser.add_argument("--tag", default="")
     parser.add_argument("--sha256", default="")
     args = parser.parse_args()
@@ -111,6 +115,11 @@ def main():
     commit = run("git", "rev-parse", "HEAD")
     if args.action != "check":
         validate_tag(number, args.tag)
+    if args.action == "stage":
+        folder = Path("dist/nuget")
+        folder.mkdir(parents=True, exist_ok=False)
+        verify_draft(folder, args.tag, number, commit, args.sha256)
+        return
     if args.action == "publish":
         with tempfile.TemporaryDirectory() as folder:
             publish(Path(folder), args.tag, number, commit, args.sha256)
