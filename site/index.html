@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="{{lang}}" data-type="software" data-radius="sharp" data-ground="sage" data-buttons="arrow" data-motion data-tone="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{ogDescription}}">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#f9f9f7">
+<link rel="icon" href="{{base}}assets/delayq-logo.png" type="image/png">
+<link rel="canonical" href="{{canonical}}">
+<link rel="alternate" hreflang="en" href="{{home}}">
+<link rel="alternate" hreflang="zh-CN" href="{{home}}zh-CN/">
+<link rel="alternate" hreflang="x-default" href="{{home}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{home}}assets/delayq-logo.png">
+<link rel="stylesheet" href="{{base}}assets/fonts.css">
+<link rel="stylesheet" href="{{base}}assets/system.css">
+<link rel="stylesheet" href="{{base}}assets/motion.css">
+<link rel="stylesheet" href="{{base}}assets/layout.css">
+<link rel="stylesheet" href="{{base}}assets/chapters.css">
+<link rel="stylesheet" href="{{base}}style.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<header class="nav" id="site-nav">
+<div class="wrap nav__bar">
+<a class="skip-link" href="#top">{{skipToContent}}</a>
+<a class="nav__logo" href="#top"><span class="dq-logo"><img decoding="async" src="{{base}}assets/delayq-logo.png" alt="" width="30" height="30"></span>DelayQ</a>
+<nav class="nav__links" aria-label="{{mainNav}}">
+<div class="nav__item"><a class="nav__link" href="#code">{{examples}}</a></div>
+<div class="nav__item"><a class="nav__link" href="#recovery">{{recovery}}</a></div>
+<div class="nav__item"><a class="nav__link" href="#faq">{{faq}}</a></div>
+<div class="nav__item"><a class="nav__link" data-doc href="{{repo}}/blob/main/{{guide}}">{{docs}} <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a></div>
+</nav>
+<div class="nav__actions"><a class="locale" data-lang-link href="{{switchUrl}}" lang="{{otherLang}}" hreflang="{{otherLang}}"><svg viewBox="0 0 24 24" class="" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>{{switchText}}</span></a>
+<button class="theme tool" id="theme" type="button" aria-label="{{darkMode}}" title="{{darkMode}}"><svg class="to-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14a9.1 9.1 0 0 1-11-11A9.15 9.15 0 1 0 21 14Z" /></svg><svg class="to-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l1.6 1.6m12.8 12.8L20 20M4 20l1.6-1.6M18.4 5.6 20 4"/></svg></button>
+</div>
+<button class="nav__toggle" type="button" aria-expanded="false" aria-label="{{menu}}"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+</div>
+</header>
+<main id="top">
+<section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+<div class="wrap">
+<div class="hero-text hero__grid">
+<div class="hero__text">
+<div class="hero__kicker"><span>{{frameworks}}</span>  ·  Redis 5.0+  ·  MIT</div>
+<h1 data-enter-whole id="hero-h">DelayQ<span class="tagline">{{tagline}}</span></h1>
+<p class="hero__lead">{{leadFirst}}<br><span>{{leadSecond}}</span></p>
+<div class="btn-row">
+<a class="btn btn--primary" href="#code">{{getStarted}}<svg class="m-arrow" width="19" height="19" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 10h14M11 4l6 6-6 6" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linejoin="round" /></svg></a>
+<a class="btn btn--secondary" href="{{repo}}"><svg data-ic="ink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 250" width="20" height="20" aria-hidden="true"><g>
+        <path d="M128.00106,0 C57.3172926,0 0,57.3066942 0,128.00106 C0,184.555281 36.6761997,232.535542 87.534937,249.460899 C93.9320223,250.645779 96.280588,246.684165 96.280588,243.303333 C96.280588,240.251045 96.1618878,230.167899 96.106777,219.472176 C60.4967585,227.215235 52.9826207,204.369712 52.9826207,204.369712 C47.1599584,189.574598 38.770408,185.640538 38.770408,185.640538 C27.1568785,177.696113 39.6458206,177.859325 39.6458206,177.859325 C52.4993419,178.762293 59.267365,191.04987 59.267365,191.04987 C70.6837675,210.618423 89.2115753,204.961093 96.5158685,201.690482 C97.6647155,193.417512 100.981959,187.77078 104.642583,184.574357 C76.211799,181.33766 46.324819,170.362144 46.324819,121.315702 C46.324819,107.340889 51.3250588,95.9223682 59.5132437,86.9583937 C58.1842268,83.7344152 53.8029229,70.715562 60.7532354,53.0843636 C60.7532354,53.0843636 71.5019501,49.6441813 95.9626412,66.2049595 C106.172967,63.368876 117.123047,61.9465949 128.00106,61.8978432 C138.879073,61.9465949 149.837632,63.368876 160.067033,66.2049595 C184.49805,49.6441813 195.231926,53.0843636 195.231926,53.0843636 C202.199197,70.715562 197.815773,83.7344152 196.486756,86.9583937 C204.694018,95.9223682 209.660343,107.340889 209.660343,121.315702 C209.660343,170.478725 179.716133,181.303747 151.213281,184.472614 C155.80443,188.444828 159.895342,196.234518 159.895342,208.176593 C159.895342,225.303317 159.746968,239.087361 159.746968,243.303333 C159.746968,246.709601 162.05102,250.70089 168.53925,249.443941 C219.370432,232.499507 256,184.536204 256,128.00106 C256,57.3066942 198.691187,0 128.00106,0 Z M47.9405593,182.340212 C47.6586465,182.976105 46.6581745,183.166873 45.7467277,182.730227 C44.8183235,182.312656 44.2968914,181.445722 44.5978808,180.80771 C44.8734344,180.152739 45.876026,179.97045 46.8023103,180.409216 C47.7328342,180.826786 48.2627451,181.702199 47.9405593,182.340212 Z M54.2367892,187.958254 C53.6263318,188.524199 52.4329723,188.261363 51.6232682,187.366874 C50.7860088,186.474504 50.6291553,185.281144 51.2480912,184.70672 C51.8776254,184.140775 53.0349512,184.405731 53.8743302,185.298101 C54.7115892,186.201069 54.8748019,187.38595 54.2367892,187.958254 Z M58.5562413,195.146347 C57.7719732,195.691096 56.4895886,195.180261 55.6968417,194.042013 C54.9125733,192.903764 54.9125733,191.538713 55.713799,190.991845 C56.5086651,190.444977 57.7719732,190.936735 58.5753181,192.066505 C59.3574669,193.22383 59.3574669,194.58888 58.5562413,195.146347 Z M65.8613592,203.471174 C65.1597571,204.244846 63.6654083,204.03712 62.5716717,202.981538 C61.4524999,201.94927 61.1409122,200.484596 61.8446341,199.710926 C62.5547146,198.935137 64.0575422,199.15346 65.1597571,200.200564 C66.2704506,201.230712 66.6095936,202.705984 65.8613592,203.471174 Z M75.3025151,206.281542 C74.9930474,207.284134 73.553809,207.739857 72.1039724,207.313809 C70.6562556,206.875043 69.7087748,205.700761 70.0012857,204.687571 C70.302275,203.678621 71.7478721,203.20382 73.2083069,203.659543 C74.6539041,204.09619 75.6035048,205.261994 75.3025151,206.281542 Z M86.046947,207.473627 C86.0829806,208.529209 84.8535871,209.404622 83.3316829,209.4237 C81.8013,209.457614 80.563428,208.603398 80.5464708,207.564772 C80.5464708,206.498591 81.7483088,205.631657 83.2786917,205.606221 C84.8005962,205.576546 86.046947,206.424403 86.046947,207.473627 Z M96.6021471,207.069023 C96.7844366,208.099171 95.7267341,209.156872 94.215428,209.438785 C92.7295577,209.710099 91.3539086,209.074206 91.1652603,208.052538 C90.9808515,206.996955 92.0576306,205.939253 93.5413813,205.66582 C95.054807,205.402984 96.4092596,206.021919 96.6021471,207.069023 Z" fill="currentColor"></path>
+    </g></svg>GitHub<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 12.5l9-9M4.5 3.5h8v8" fill="none" stroke="currentColor" stroke-width="1.45"/></svg></a>
+</div>
+</div>
+<div class="hero__art sculpture"><canvas id="glass-hero" class="live-glass" width="960" height="900" aria-hidden="true"></canvas>
+<button class="tool" id="pause-sand" type="button" title="{{pauseSand}}" aria-label="{{pauseSand}}"><svg viewBox="0 0 24 24" class="halt" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg viewBox="0 0 24 24" class="go" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg></button></div></div>
+<div class="hero-strip transport" role="group" aria-label="{{demoLabel}}">
+<div class="cmd">
+<button class="tool run" id="play" type="button" title="{{playDemo}}" aria-label="{{playDemo}}"><svg class="run-symbol" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.8c0-.7.8-1.1 1.4-.7l10.1 6.2c.6.3.6 1.1 0 1.5L6.4 17c-.6.4-1.4 0-1.4-.7Z"/></svg><svg class="pause-symbol" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.8h3.5v12.4H5zM11.6 3.8H15v12.4h-3.4z"/></svg></button>
+<div class="play-label">
+<div class="scenario">
+<select id="scenario" aria-label="{{scenario}}">
+<option value="0">{{orderTimeout}}</option>
+<option value="1">{{earlyPayment}}</option>
+<option value="2">{{retry}}</option>
+<option value="3">{{workerCrash}}</option></select>
+<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" /></svg></div>
+<label for="scenario"><span>{{order}} </span>{{orderNumber}}</label></div>
+</div>
+<div class="strip-main">
+<div class="strip-title"><span id="outcome" role="status">{{queued}}</span><span class="clock"><span id="state">{{scheduled}}</span><b id="time">30:00</b></span></div>
+<div class="scrub">
+<div id="sweep"></div><i id="hand"></i></div></div>
+<div class="tools">
+<button id="step" type="button" class="tool" aria-label="{{nextStep}}" title="{{nextStep}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7L5 19ZM18.5 5v14"/></svg></button>
+<button id="reset" type="button" class="tool" aria-label="{{reset}}" title="{{reset}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.5 10a8.5 8.5 0 1 1 1.2 7"/></svg></button>
+</div></div>
+</div>
+</section>
+<section id="code" class="section" aria-labelledby="code-h" style="--h:1">
+<div class="wrap">
+<div class="section-head"><h2 id="code-h">{{setupTitle}}</h2><p>{{redisSetting}} <code>ConnectionStrings__Redis</code>{{registerQueues}}</p></div>
+<div class="app-frame ui editor" role="group" aria-label="{{exampleGroup}}">
+<div class="editorbar"><span class="filename"><img loading="lazy" decoding="async" src="{{base}}assets/csharp.svg" alt="C#" width="20" height="22"> <span id="file">Program.cs</span></span>
+<button type="button" class="copy" aria-label="{{copySnippet}}" data-copy="snippet"><svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="1.4" fill="none"><rect x="6.5" y="6.5" width="10.5" height="11" rx="1.5"/><path d="M13 4.5V3.4A1.4 1.4 0 0 0 11.6 2h-8A1.4 1.4 0 0 0 2.2 3.4v8a1.4 1.4 0 0 0 1.4 1.4h1"/></svg><span>{{copy}}</span></button></div>
+<div class="editorgrid">
+<div class="sidelist" role="group" aria-label="{{chooseCode}}">
+<button type="button" data-code="0" aria-pressed="true"><span>01</span>{{oneQueue}}</button>
+<button type="button" data-code="1" aria-pressed="false"><span>02</span>{{severalQueues}}</button>
+<button type="button" data-code="2" aria-pressed="false"><span>03</span>{{scanHandlers}}</button>
+<button type="button" data-code="3" aria-pressed="false"><span>04</span>{{enqueueTab}}</button></div>
+<div class="bodycode"><pre><code id="snippet">using DelayQ;
+builder.Services.AddDelayQ(q =&gt;
+{
+    q.UseRedis(builder.Configuration
+        .GetConnectionString("Redis"));
+    q.MaxConcurrency = 4;
+    q.AddQueue&lt;OrderTimeout, OrderHandler&gt;(
+        o =&gt; o.QueueName = "order-timeout");
+});</code></pre>
+<div class="tip" id="tip"></div></div>
+</div></div></div>
+</section>
+<section id="recovery" class="section" style="--h:2" data-moment="pinned-chapters" aria-labelledby="recover-h">
+<div class="wrap mo-pc__grid">
+<div class="mo-pc__text"><h2 id="recover-h">{{recoveryTitle}}</h2>
+<ol class="mo-pc__steps">
+<li class="mo-pc__step">
+<h3>{{readTitle}}</h3><p>{{readBody}}</p>
+<figure class="mo-pc__visual">
+<div class="lease A">
+<div class="leasehead"><span>order-timeout</span><span>01 / 03</span></div>
+<div class="leasebody">
+<div class="hub"><i></i><b>Stream</b></div>
+<div class="cable"><strong>XREADGROUP</strong>
+<div><span></span></div><em>A42</em></div>
+<div class="hub worker"><i></i><b>Worker A</b></div></div>
+<div class="leaseend"><span>{{processing}}</span><span>pending &nbsp; 1</span></div></div></figure></li>
+<li class="mo-pc__step">
+<h3>{{exitTitle}}</h3><p>{{exitBody}}</p>
+<figure class="mo-pc__visual">
+<div class="lease B">
+<div class="leasehead"><span>order-timeout</span><span>02 / 03</span></div>
+<div class="leasebody">
+<div class="hub"><i></i><b>Stream</b></div>
+<div class="cable"><strong>XPENDING</strong>
+<div><span></span></div><em>A42</em></div>
+<div class="hub worker"><i></i><b>Worker A</b></div></div>
+<div class="leaseend"><span>{{awaitingClaim}}</span><span>idle &nbsp; 60 s</span></div></div></figure></li>
+<li class="mo-pc__step">
+<h3>{{claimTitle}}</h3><p>{{claimBody}}</p>
+<figure class="mo-pc__visual">
+<div class="lease C">
+<div class="leasehead"><span>order-timeout</span><span>03 / 03</span></div>
+<div class="leasebody">
+<div class="hub"><i></i><b>Stream</b></div>
+<div class="cable"><strong>XCLAIM</strong>
+<div><span></span></div><em>A42</em></div>
+<div class="hub worker"><i></i><b>Worker B</b></div></div>
+<div class="leaseend"><span>{{claimed}}</span><span>pending &nbsp; 1</span></div></div></figure></li></ol></div>
+<div class="mo-pc__visuals frame"></div></div>
+</section>
+<section id="faq" class="section" style="--h:1" aria-labelledby="faq-h">
+<div class="wrap">
+<div class="grid grid--top">
+<div class="span-5 stack-5"><h2 id="faq-h">{{faq}}</h2><p><a class="link" href="{{repo}}/issues"><img loading="lazy" decoding="async" src="{{base}}assets/github.svg" width="18" height="18" alt="">{{reportIssue}}</a></p></div>
+<div class="faq span-6 start-7">
+<div class="faq__item">
+<h3>{{versionsQuestion}}</h3><p>{{versionsAnswer}}</p></div>
+<div class="faq__item">
+<h3>{{cancelQuestion}}</h3><p>{{cancelAnswer}}</p></div>
+<div class="faq__item">
+<h3>{{duplicateQuestion}}</h3><p>{{duplicateAnswer}}</p></div>
+<div class="faq__item">
+<h3>{{connectionsQuestion}}</h3><p>{{connectionsAnswer}}</p></div>
+<div class="faq__item">
+<h3>{{retriesQuestion}}</h3><p>{{retriesAnswer}}</p></div></div></div></div>
+</section>
+</main>
+<footer class="closing footer--dark ground-inverse" style="--h:1" aria-labelledby="close-h">
+<div class="wrap">
+<div class="closing__cta close--type">
+<div class="section-head"><h2 id="close-h">{{sampleTitle}}</h2>
+<p>{{sampleBody}}</p></div>
+<a class="btn btn--primary btn--wide btn--xl" href="{{repo}}/tree/main/samples/WorkerServiceSample">{{sampleLink}}<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+<div class="closing__links">
+<div class="grid">
+<div class="span-4 stack-4"><a href="#top" class="footer__mark"><span class="dq-logo"><img loading="lazy" decoding="async" src="{{base}}assets/delayq-logo.png" alt="" width="30" height="30"></span>DelayQ</a></div>
+<div class="span-2 footer__col">
+<h3>{{startHere}}</h3><ul>
+<li><a href="#code">{{codeExamples}}</a></li>
+<li><a href="{{repo}}/tree/main/samples/WorkerServiceSample">{{workerSample}}</a></li></ul></div>
+<div class="span-2 footer__col">
+<h3>{{howItWorks}}</h3><ul>
+<li><a href="#recovery">{{recovery}}</a></li>
+<li><a href="{{repo}}#architecture">{{architecture}}</a></li></ul></div>
+<div class="span-2 footer__col">
+<h3>{{guides}}</h3><ul>
+<li><a href="{{repo}}/blob/main/docs/guide.zh-CN.md">{{chineseGuide}}</a></li>
+<li><a href="{{repo}}/blob/main/README.md">README</a></li></ul></div>
+<div class="span-2 footer__col">
+<h3>{{project}}</h3><ul>
+<li><a href="{{repo}}">GitHub</a></li>
+<li><a href="{{repo}}/issues">{{issues}}</a></li></ul></div></div>
+<div class="footer__legal"><span>DelayQ Contributors &nbsp; <a href="{{repo}}/blob/main/LICENSE">MIT License</a></span><a href="{{repo}}/blob/main/docs/benchmarks.md">{{benchmarks}}</a><a href="{{repo}}/blob/main/CHANGELOG.md">{{changelog}}</a></div>
+</div></div>
+</footer>
+<script src="{{base}}strings.js"></script>
+<script src="{{base}}locale.js"></script>
+<script src="{{base}}demo.js"></script>
+<script src="{{base}}ink.js"></script>
+<script src="{{base}}page.js"></script>
+</body>
+</html>

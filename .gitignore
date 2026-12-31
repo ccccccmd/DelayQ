@@ -200,3 +200,8 @@ _pkginfo.txt
 .env
 .env.local
 appsettings.Local.json
+
+# Generated website, package checks and local Python caches
+/dist/
+__pycache__/
+*.pyc

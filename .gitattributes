@@ -1,0 +1,16 @@
+.gitattributes text eol=lf
+# Keep site sources and automation portable across Windows and GitHub runners.
+/.github/** text eol=lf
+/scripts/*.py text eol=lf
+/site/*.py text eol=lf
+/site/*.html text eol=lf
+/site/*.css text eol=lf
+/site/*.js text eol=lf
+/site/*.json text eol=lf
+/site/assets/** linguist-vendored
+/site/assets/*.css text eol=lf
+/site/assets/*.txt text eol=lf
+/site/assets/*.woff2 binary
+*.png binary
+*.md text eol=lf
+*.svg text eol=lf
