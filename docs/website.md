@@ -2,9 +2,9 @@
 
 [English](https://ccccccmd.github.io/DelayQ/) · [简体中文](https://ccccccmd.github.io/DelayQ/zh-CN/) · [Pages workflow](../.github/workflows/pages.yml)
 
-Both pages come from [one template](../site/index.html) and the [English](../site/en.json) and [Chinese](../site/zh.json) dictionaries. Edit both dictionaries together. Keep each translation key unique and reuse a key when the same text appears twice. The interactive demo runs entirely in the browser. The site serves its fonts, scripts and logo locally.
+Both pages come from [one template](../site/index.html) and the [English](../site/en.json) and [Chinese](../site/zh.json) dictionaries. Edit both dictionaries together. Keep each translation key unique and reuse a key when the same text appears twice. The order timelines use sample timestamps and run entirely in the browser. The site serves its fonts, scripts and logo locally.
 
-中英文页面共用一份模板。改文案时一起更新两份词条，重复文字复用同一个键。官网只在浏览器里模拟消息投递，不访问 Redis。字体、脚本和原始 Logo 随站点发布。[第三方许可](../site/assets/NOTICE.txt)随资源一起保留。
+中英文页面共用一份模板。改文案时一起更新两份词条，重复文字复用同一个键。订单流程使用示例时间，不访问 Redis。字体、脚本和原始 Logo 随站点发布。[第三方许可](../site/assets/NOTICE.txt)随资源一起保留。
 
 ## Local preview · 本地预览
 
@@ -22,8 +22,8 @@ Visit [English](http://127.0.0.1:8000/site/) and [简体中文](http://127.0.0.1
 
 启动后打开上面两个地址。使用子目录可以提前发现路径问题。构建结果位于 `dist/site/`，无需提交。
 
-- Switch languages in the middle of a retry. The timer, selected code and theme should stay put. 播放失败重试时切换语言，检查倒计时、代码页签和主题。
-- Check all four scenarios, copy a snippet and follow the docs links. 试用四种演示场景，复制代码，检查文档链接。
+- Open `#demo` and check all four order timelines. Switch languages and return to `#code` to copy a snippet. Check that both selections and the theme persist. 从 `#demo` 查看四种订单流程。切换语言，回到 `#code` 复制代码，检查两处选择和主题是否保留。
+- At `#recovery`, use the buttons and arrow keys to change steps. Check that the diagram matches the text and scrolling keeps the same step. 在 `#recovery` 通过点击和方向键切换步骤，检查图文是否同步，滚动后是否保留选择。
 - Check the ink animation on desktop and mobile in both themes. Pause it and try reduced motion. 检查墨色流沙在桌面端和手机端的深浅主题、暂停和减少动态效果。
 
 ## Deployment · 部署

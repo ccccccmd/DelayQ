@@ -4,7 +4,7 @@ DelayQ 是基于 Redis 的 .NET 延迟队列。下单时可以安排 30 分钟�
 
 DelayQ 支持 .NET 8、9、10、11。Redis 需为 5.0 或更高版本，支持 Stream、ZSET、Hash 和 Lua。
 
-[中文首页](../README.zh-CN.md) · [交互演示](https://ccccccmd.github.io/DelayQ/zh-CN/) · [架构图](../README.zh-CN.md#工作原理) · [示例程序](../samples/WorkerServiceSample) · [配置定义](../src/DelayQ/DelayQueueOptions.cs) · [基准测试](benchmarks.md)
+[中文首页](../README.zh-CN.md) · [订单流程](https://ccccccmd.github.io/DelayQ/zh-CN/#demo) · [架构图](../README.zh-CN.md#工作原理) · [示例程序](../samples/WorkerServiceSample) · [配置定义](../src/DelayQ/DelayQueueOptions.cs) · [基准测试](benchmarks.md)
 
 ## 1. 选择部署方式
 

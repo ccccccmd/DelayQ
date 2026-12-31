@@ -3,7 +3,7 @@
 <p align="center">Redis-backed delay queues for .NET 8, 9, 10 and 11.</p>
 <p align="center">
   <a href="README.zh-CN.md" lang="zh-CN">简体中文</a> ·
-  <a href="https://ccccccmd.github.io/DelayQ/">Website &amp; demo</a> ·
+  <a href="https://ccccccmd.github.io/DelayQ/">Website</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="samples/WorkerServiceSample">Worker sample</a> ·
   <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml">CI</a> ·
@@ -12,7 +12,7 @@
 
 Schedule a payment check for 30 minutes after checkout. If the customer pays early, cancel the check by message ID. If a worker exits before it acknowledges the message, another worker can take over.
 
-[Try all four scenarios in the browser](https://ccccccmd.github.io/DelayQ/) without running Redis. The [Worker sample](#quick-start) runs against a real Redis instance.
+[Follow an order](https://ccccccmd.github.io/DelayQ/#demo) through a timeout, early payment, retry or worker crash. To see the logs against a running Redis instance, try the [Worker sample](#quick-start).
 
 [Multiple queues](#multiple-queues) · [Delivery and recovery](#delivery-and-recovery) · [Settings](#settings) · [Upgrade guide](#upgrade-an-existing-queue) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md)
 

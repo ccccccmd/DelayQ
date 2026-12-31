@@ -1,5 +1,5 @@
 // Both HTML pages are readable on their own. Bind their text once so a language
-// change doesn't restart the timer, sand animation or current code example.
+// change doesn't reset the sand animation, code selection or order flow.
 (() => {
   const root = document.documentElement
   const entry = root.lang
@@ -12,7 +12,12 @@
   const docs = { en: 'README.md', 'zh-CN': 'docs/guide.zh-CN.md' }
   const repo = guide.href.split('/blob/main/')[0]
   const t = key => strings[root.lang][key]
-  window.DelayLocale = { T: t }
+  function setSection(hash) {
+    if (location.protocol === 'file:' || location.hash === hash) return
+    history.replaceState(null, '', hash)
+    refreshLinks()
+  }
+  window.DelayLocale = { T: t, setSection }
 
   // Resolve lazy images before replaceState changes the base directory.
   for (const image of document.images) image.src = image.src
@@ -57,7 +62,9 @@
   link.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return
     event.preventDefault()
-    const region = [...document.querySelectorAll('main>section,footer.closing')].find(el => {
+    // Keep the visible editor in place when the translated heading above it reflows.
+    const sections = document.querySelectorAll('main>section,footer.closing')
+    const region = [document.getElementById('demo'), ...sections].find(el => {
       const r = el.getBoundingClientRect()
       return r.top <= innerHeight * .38 && r.bottom > innerHeight * .38
     })

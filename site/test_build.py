@@ -13,6 +13,7 @@ class Page(HTMLParser):
     def __init__(self, path):
         super().__init__()
         self.ids = []
+        self.controls = {}
         self.references = []
         self.alternates = {}
         self.feed(path.read_text(encoding="utf-8"))
@@ -21,6 +22,8 @@ class Page(HTMLParser):
         data = dict(attrs)
         if "id" in data:
             self.ids.append(data["id"])
+        if tag == "button" and "aria-controls" in data:
+            self.controls[data["aria-controls"]] = data
         if tag == "html":
             self.language = data["lang"]
         if data.get("rel") == "alternate":
@@ -60,8 +63,8 @@ class SiteTests(unittest.TestCase):
                 self.assertEqual(urljoin(page.canonical, page.switch), self.home + other + "index.html")
                 self.assertEqual(page.guide, "https://github.com/example/queue/blob/main/" + guide)
                 self.assertEqual(len(page.ids), len(set(page.ids)))
-                self.assertTrue({"glass-hero", "scenario", "play", "pause-sand"} <= set(page.ids))
-                self.assertNotIn("gallery", page.ids)
+                self.assertTrue({"glass-hero", "pause-sand", "demo"} <= set(page.ids))
+                self.assertFalse({"gallery", "scenario", "play"} & set(page.ids))
                 html = file.read_text(encoding="utf-8")
                 self.assertNotIn("{{", html)
                 self.assertIn(read_strings()[lang]["leadFirst"], html)
@@ -74,6 +77,20 @@ class SiteTests(unittest.TestCase):
                         self.assertTrue(asset.is_relative_to(self.out) and asset.is_file(), ref)
                     elif url.fragment:
                         self.assertIn(url.fragment, page.ids)
+
+    def test_interactive_views(self):
+        for path in ("index.html", "zh-CN/index.html"):
+            with self.subTest(path=path):
+                page = Page(self.out / path)
+                for targets in page.controls:
+                    for target in targets.split():
+                        self.assertIn(target, page.ids)
+                for group in (("examples", "orders"), ("timeout", "payment", "retry", "crash")):
+                    selected = [name for name in group if page.controls[name]["aria-pressed"] == "true"]
+                    self.assertEqual(selected, [group[0]])
+                for step in ("read", "exit", "claim"):
+                    button = page.controls[f"detail-{step} diagram-{step}"]
+                    self.assertEqual(button["id"], f"step-{step}")
 
     def test_assets(self):
         logo = self.out / "assets/delayq-logo.png"

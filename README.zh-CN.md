@@ -3,7 +3,7 @@
 <p align="center">基于 Redis 的延迟队列，支持 .NET 8、9、10 和 11。</p>
 <p align="center">
   <a href="README.md" lang="en">English</a> ·
-  <a href="https://ccccccmd.github.io/DelayQ/zh-CN/">官网与演示</a> ·
+  <a href="https://ccccccmd.github.io/DelayQ/zh-CN/">官网</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="samples/WorkerServiceSample">Worker 示例</a> ·
   <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml">持续集成</a> ·
@@ -12,7 +12,7 @@
 
 下单 30 分钟后检查付款状态。顾客提前付款，就用消息 ID 取消检查。如果处理订单的 Worker 在确认消息前退出，其他 Worker 可以接管。
 
-[在浏览器里试试](https://ccccccmd.github.io/DelayQ/zh-CN/)正常到期、提前付款、失败重试和进程中断四种情况。演示在本地运行，不连接 Redis。
+在[订单流程](https://ccccccmd.github.io/DelayQ/zh-CN/#demo)中对照正常到期、提前付款、失败重试和进程中断四种情况。要连接 Redis 查看实际日志，可以运行 [Worker 示例](#快速开始)。
 
 [多队列注册](#多队列注册) · [投递与恢复](#投递与恢复) · [接入与升级指南](docs/guide.zh-CN.md) · [基准测试](docs/benchmarks.md) · [版本记录](CHANGELOG.md)
 

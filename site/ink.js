@@ -77,7 +77,7 @@ function current(g,t,d){
   if(!run())return
   const elapsed=last?now-last:34
   if(elapsed>=31){
-   if(last)seconds+=Math.min(elapsed,90)/1000*(root.hasAttribute('data-playing')?1.65:1)
+   if(last)seconds+=Math.min(elapsed,90)/1000
    last=now;paint(seconds)
   }
   raf=requestAnimationFrame(tick)

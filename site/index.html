@@ -61,36 +61,25 @@
 </div>
 <div class="hero__art sculpture"><canvas id="glass-hero" class="live-glass" width="960" height="900" aria-hidden="true"></canvas>
 <button class="tool" id="pause-sand" type="button" title="{{pauseSand}}" aria-label="{{pauseSand}}"><svg viewBox="0 0 24 24" class="halt" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg viewBox="0 0 24 24" class="go" aria-hidden="true"><path d="M6 4 19 12 6 20Z"/></svg></button></div></div>
-<div class="hero-strip transport" role="group" aria-label="{{demoLabel}}">
-<div class="cmd">
-<button class="tool run" id="play" type="button" title="{{playDemo}}" aria-label="{{playDemo}}"><svg class="run-symbol" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.8c0-.7.8-1.1 1.4-.7l10.1 6.2c.6.3.6 1.1 0 1.5L6.4 17c-.6.4-1.4 0-1.4-.7Z"/></svg><svg class="pause-symbol" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.8h3.5v12.4H5zM11.6 3.8H15v12.4h-3.4z"/></svg></button>
-<div class="play-label">
-<div class="scenario">
-<select id="scenario" aria-label="{{scenario}}">
-<option value="0">{{orderTimeout}}</option>
-<option value="1">{{earlyPayment}}</option>
-<option value="2">{{retry}}</option>
-<option value="3">{{workerCrash}}</option></select>
-<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" stroke="currentColor" stroke-width="1.5" fill="none" /></svg></div>
-<label for="scenario"><span>{{order}} </span>{{orderNumber}}</label></div>
-</div>
-<div class="strip-main">
-<div class="strip-title"><span id="outcome" role="status">{{queued}}</span><span class="clock"><span id="state">{{scheduled}}</span><b id="time">30:00</b></span></div>
-<div class="scrub">
-<div id="sweep"></div><i id="hand"></i></div></div>
-<div class="tools">
-<button id="step" type="button" class="tool" aria-label="{{nextStep}}" title="{{nextStep}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7L5 19ZM18.5 5v14"/></svg></button>
-<button id="reset" type="button" class="tool" aria-label="{{reset}}" title="{{reset}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.5 10a8.5 8.5 0 1 1 1.2 7"/></svg></button>
-</div></div>
 </div>
 </section>
 <section id="code" class="section" aria-labelledby="code-h" style="--h:1">
 <div class="wrap">
 <div class="section-head"><h2 id="code-h">{{setupTitle}}</h2><p>{{redisSetting}} <code>ConnectionStrings__Redis</code>{{registerQueues}}</p></div>
-<div class="app-frame ui editor" role="group" aria-label="{{exampleGroup}}">
-<div class="editorbar"><span class="filename"><img loading="lazy" decoding="async" src="{{base}}assets/csharp.svg" alt="C#" width="20" height="22"> <span id="file">Program.cs</span></span>
-<button type="button" class="copy" aria-label="{{copySnippet}}" data-copy="snippet"><svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="1.4" fill="none"><rect x="6.5" y="6.5" width="10.5" height="11" rx="1.5"/><path d="M13 4.5V3.4A1.4 1.4 0 0 0 11.6 2h-8A1.4 1.4 0 0 0 2.2 3.4v8a1.4 1.4 0 0 0 1.4 1.4h1"/></svg><span>{{copy}}</span></button></div>
-<div class="editorgrid">
+<div id="demo" class="app-frame ui editor" role="group" aria-label="{{exampleGroup}}">
+<div class="editorbar">
+<div class="views">
+<button type="button" aria-controls="examples" aria-pressed="true"><img decoding="async" src="{{base}}assets/csharp.svg" alt="C#" width="20" height="22">{{codeTab}}</button>
+<button type="button" aria-controls="orders" aria-pressed="false" hidden><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5" cy="5" r="2.5"/><circle cx="15" cy="15" r="2.5"/><path d="M5 7.5V12a3 3 0 0 0 3 3h4.5M15 12.5V8a3 3 0 0 0-3-3H7.5"/></svg>{{flowTab}}</button>
+</div>
+<div class="editor-actions">
+<span id="file">Program.cs</span>
+<button type="button" class="copy" aria-label="{{copySnippet}}" data-copy="snippet"><svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="1.4" fill="none"><rect x="6.5" y="6.5" width="10.5" height="11" rx="1.5"/><path d="M13 4.5V3.4A1.4 1.4 0 0 0 11.6 2h-8A1.4 1.4 0 0 0 2.2 3.4v8a1.4 1.4 0 0 0 1.4 1.4h1"/></svg><span>{{copy}}</span></button>
+</div>
+<span class="order-number" hidden>{{orderNumber}}</span>
+</div>
+<div class="editor-panels">
+<div id="examples" class="editorgrid">
 <div class="sidelist" role="group" aria-label="{{chooseCode}}">
 <button type="button" data-code="0" aria-pressed="true"><span>01</span>{{oneQueue}}</button>
 <button type="button" data-code="1" aria-pressed="false"><span>02</span>{{severalQueues}}</button>
@@ -106,15 +95,46 @@ builder.Services.AddDelayQ(q =&gt;
         o =&gt; o.QueueName = "order-timeout");
 });</code></pre>
 <div class="tip" id="tip"></div></div>
+</div>
+<div id="orders" class="editorgrid" aria-hidden="true">
+<div class="sidelist" role="group" aria-label="{{scenario}}">
+<button type="button" aria-controls="timeout" aria-pressed="true"><span>01</span>{{orderTimeout}}</button>
+<button type="button" aria-controls="payment" aria-pressed="false"><span>02</span>{{earlyPayment}}</button>
+<button type="button" aria-controls="retry" aria-pressed="false"><span>03</span>{{retry}}</button>
+<button type="button" aria-controls="crash" aria-pressed="false"><span>04</span>{{workerCrash}}</button>
+</div>
+<div class="timelines" aria-live="polite">
+<ol id="timeout" aria-hidden="false">
+<li><time>12:00:00</time><div><h3>{{scheduled}}</h3><p>{{scheduledBody}}</p></div></li>
+<li><time>12:30:00</time><div><h3>{{unpaid}}</h3><p>{{unpaidBody}}</p></div></li>
+<li><time>12:30:01</time><div><h3>{{closed}}</h3><p>{{closedBody}}</p></div></li>
+</ol>
+<ol id="payment" aria-hidden="true">
+<li><time>12:00:00</time><div><h3>{{scheduled}}</h3><p>{{scheduledBody}}</p></div></li>
+<li><time>12:10:00</time><div><h3>{{paid}}</h3><p>{{paidBody}}</p></div></li>
+<li><time>12:10:01</time><div><h3>{{canceled}}</h3><p>{{canceledBody}}</p></div></li>
+</ol>
+<ol id="retry" aria-hidden="true">
+<li><time>12:00:00</time><div><h3>{{scheduled}}</h3><p>{{scheduledBody}}</p></div></li>
+<li><time>12:30:00</time><div><h3>{{failed}}</h3><p>{{failedBody}}</p></div></li>
+<li><time>12:30:05</time><div><h3>{{retried}}</h3><p>{{retriedBody}}</p></div></li>
+</ol>
+<ol id="crash" aria-hidden="true">
+<li><time>12:00:00</time><div><h3>{{scheduled}}</h3><p>{{scheduledBody}}</p></div></li>
+<li><time>12:30:00</time><div><h3>{{stopped}}</h3><p>{{stoppedBody}}</p></div></li>
+<li><time>12:31:00</time><div><h3>{{recovered}}</h3><p>{{recoveredBody}}</p></div></li>
+</ol>
+</div></div>
 </div></div></div>
 </section>
-<section id="recovery" class="section" style="--h:2" data-moment="pinned-chapters" aria-labelledby="recover-h">
+<section id="recovery" class="section" aria-labelledby="recover-h">
 <div class="wrap mo-pc__grid">
 <div class="mo-pc__text"><h2 id="recover-h">{{recoveryTitle}}</h2>
 <ol class="mo-pc__steps">
 <li class="mo-pc__step">
-<h3>{{readTitle}}</h3><p>{{readBody}}</p>
-<figure class="mo-pc__visual">
+<h3><button type="button" id="step-read" aria-controls="detail-read diagram-read" disabled>{{readTitle}}</button></h3>
+<p id="detail-read"><span>{{readBody}}</span></p>
+<figure class="mo-pc__visual" id="diagram-read" aria-labelledby="step-read">
 <div class="lease A">
 <div class="leasehead"><span>order-timeout</span><span>01 / 03</span></div>
 <div class="leasebody">
@@ -124,8 +144,9 @@ builder.Services.AddDelayQ(q =&gt;
 <div class="hub worker"><i></i><b>Worker A</b></div></div>
 <div class="leaseend"><span>{{processing}}</span><span>pending &nbsp; 1</span></div></div></figure></li>
 <li class="mo-pc__step">
-<h3>{{exitTitle}}</h3><p>{{exitBody}}</p>
-<figure class="mo-pc__visual">
+<h3><button type="button" id="step-exit" aria-controls="detail-exit diagram-exit" disabled>{{exitTitle}}</button></h3>
+<p id="detail-exit"><span>{{exitBody}}</span></p>
+<figure class="mo-pc__visual" id="diagram-exit" aria-labelledby="step-exit">
 <div class="lease B">
 <div class="leasehead"><span>order-timeout</span><span>02 / 03</span></div>
 <div class="leasebody">
@@ -135,8 +156,9 @@ builder.Services.AddDelayQ(q =&gt;
 <div class="hub worker"><i></i><b>Worker A</b></div></div>
 <div class="leaseend"><span>{{awaitingClaim}}</span><span>idle &nbsp; 60 s</span></div></div></figure></li>
 <li class="mo-pc__step">
-<h3>{{claimTitle}}</h3><p>{{claimBody}}</p>
-<figure class="mo-pc__visual">
+<h3><button type="button" id="step-claim" aria-controls="detail-claim diagram-claim" disabled>{{claimTitle}}</button></h3>
+<p id="detail-claim"><span>{{claimBody}}</span></p>
+<figure class="mo-pc__visual" id="diagram-claim" aria-labelledby="step-claim">
 <div class="lease C">
 <div class="leasehead"><span>order-timeout</span><span>03 / 03</span></div>
 <div class="leasebody">
@@ -145,7 +167,7 @@ builder.Services.AddDelayQ(q =&gt;
 <div><span></span></div><em>A42</em></div>
 <div class="hub worker"><i></i><b>Worker B</b></div></div>
 <div class="leaseend"><span>{{claimed}}</span><span>pending &nbsp; 1</span></div></div></figure></li></ol></div>
-<div class="mo-pc__visuals frame"></div></div>
+<div class="mo-pc__visuals"></div></div>
 </section>
 <section id="faq" class="section" style="--h:1" aria-labelledby="faq-h">
 <div class="wrap">
@@ -176,6 +198,7 @@ builder.Services.AddDelayQ(q =&gt;
 <div class="span-2 footer__col">
 <h3>{{startHere}}</h3><ul>
 <li><a href="#code">{{codeExamples}}</a></li>
+<li><a href="#demo">{{flowTab}}</a></li>
 <li><a href="{{repo}}/tree/main/samples/WorkerServiceSample">{{workerSample}}</a></li></ul></div>
 <div class="span-2 footer__col">
 <h3>{{howItWorks}}</h3><ul>

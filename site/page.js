@@ -29,89 +29,62 @@
 const html = document.documentElement;
 const reducedQ = matchMedia('(prefers-reduced-motion: reduce)');
 const reduced = () => reducedQ.matches;
-const clamp = value => Math.min(1, Math.max(0, value));
-function scrub(el, fn, { mode = 'hold', margin = '25% 0px' } = {}) {
-  // on from the start, with the scroll listener: an observer that never reports (a dead stub, a page it cannot reach) leaves the
-  // moment following the scroll instead of frozen at its first state; the observer turns it off when the target is far away
-  let on = true, raf = 0, last = -1;
-  const tick = () => {
-    raf = 0;
-    if (!on) return;
-    const r = el.getBoundingClientRect(), vh = innerHeight;
-    let p = mode === 'view' ? (vh - r.top) / (vh + r.height) : -r.top / Math.max(1, r.height - vh);
-    p = clamp(p);
-    if (p !== last) { last = p; fn(p, r); }
-  };
-  const req = () => { if (!raf) raf = requestAnimationFrame(tick); };
-  const io = new IntersectionObserver(es => {
-    on = es[es.length - 1].isIntersecting;
-    removeEventListener('scroll', req); removeEventListener('resize', req);
-    if (on) { addEventListener('scroll', req, { passive: true }); addEventListener('resize', req); req(); }
-  }, { rootMargin: margin });
-  io.observe(el);
-  addEventListener('scroll', req, { passive: true }); addEventListener('resize', req); req();
-  return {
-    update: () => { last = -1; req(); },
-    destroy() { io.disconnect(); removeEventListener('scroll', req); removeEventListener('resize', req); if (raf) cancelAnimationFrame(raf); },
-  };
-}
 
-function chapters(root) {
-  const steps = [...root.querySelectorAll('.mo-pc__step')];
+// Without JavaScript the page shows all three explanations with their diagrams.
+function recoverySteps(root) {
   const frame = root.querySelector('.mo-pc__visuals');
-  const figures = steps.map(s => s.querySelector('.mo-pc__visual'));
-  if (steps.length < 2 || !frame || figures.some(f => !f)) return {};
-  const homes = figures.map(f => f.parentElement);
-  // the section stays exactly two screens (layout-v4.md: 1H or 2H), so the stage holds for one screen of scroll
-  const hold = 1;
-  root.style.setProperty('--mo-hold', String(hold));
-  // each step's lines in a span of their own, so a closed step can collapse to nothing (moment.css)
-  steps.forEach(s => {
-    const p = s.querySelector('p');
-    if (!p || p.querySelector('.mo-pc__p-in')) return;
-    const w = document.createElement('span');
-    w.className = 'mo-pc__p-in';
-    while (p.firstChild) w.append(p.firstChild);
-    p.append(w);
+  const list = root.querySelector('.mo-pc__steps');
+  const buttons = [...root.querySelectorAll('.mo-pc__step button')];
+  const panels = buttons.map(button =>
+    button.getAttribute('aria-controls').split(' ').map(id => document.getElementById(id))
+  );
+
+  function select(index) {
+    buttons.forEach((button, i) => {
+      const selected = i === index;
+      button.setAttribute('aria-expanded', String(selected));
+      button.setAttribute('aria-disabled', String(selected));
+      button.closest('li').classList.toggle('is-on', selected);
+      panels[i].forEach(panel => panel.setAttribute('aria-hidden', String(!selected)));
+    });
+  }
+
+  buttons.forEach((button, i) => {
+    frame.append(panels[i][1]);
+    button.disabled = false;
+    button.addEventListener('click', () => select(i));
+    button.addEventListener('keydown', event => {
+      const last = buttons.length - 1;
+      let next;
+      switch (event.key) {
+        case 'ArrowUp': next = i === 0 ? last : i - 1; break;
+        case 'ArrowDown': next = i === last ? 0 : i + 1; break;
+        case 'Home': next = 0; break;
+        case 'End': next = last; break;
+        default: return;
+      }
+      event.preventDefault();
+      select(next);
+      buttons[next].focus();
+    });
   });
-  const grid = root.querySelector('.mo-pc__grid');
-  let live = false, scrubber = null, k = -1;
-  const wide = () => matchMedia('(min-width: 1024px)').matches;
-  const fits = () => !reduced() && wide() && innerHeight >= 640;
-  const show = i => {
-    if (i === k) return;
-    k = i;
-    steps.forEach((s, n) => s.classList.toggle('is-on', n === i));
-    figures.forEach((f, n) => { f.classList.toggle('is-on', n === i); f.classList.toggle('is-past', n < i); });
-  };
-  const go = () => {
-    if (live) return;
-    live = true;
-    // the scrub first: if it throws (no IntersectionObserver), nothing has been moved or hidden yet
-    scrubber = scrub(root, p => show(Math.min(steps.length - 1, Math.floor(p * steps.length))));
-    root.classList.add('is-live');
-    grid?.setAttribute('data-edge-free', '');   // live the grid is one screen of a two-screen section: the layout check skips it (the rest rows are checked)
-    figures.forEach(f => frame.append(f));
-    show(0);   // step 1 open before the first scroll tick: a scrub that never ticks still shows a step and its visual
-  };
-  const rest = () => {
-    if (!live) return;
-    live = false;
-    root.classList.remove('is-live');
-    grid?.removeAttribute('data-edge-free');
-    scrubber?.destroy(); scrubber = null;
-    figures.forEach((f, n) => { homes[n].append(f); f.classList.remove('is-on', 'is-past'); });
-    steps.forEach(s => s.classList.remove('is-on'));
-    k = -1;
-  };
-  const sync = () => { const f = fits(); if (f) go(); else rest(); root.classList.toggle('is-static', !f && wide()); };
-  sync();
-  let t = 0;
-  const onResize = () => { clearTimeout(t); t = setTimeout(sync, 120); };
-  addEventListener('resize', onResize);
-  const rq = matchMedia('(prefers-reduced-motion: reduce)');
-  rq.addEventListener('change', sync);   // a preference changed after load: go static (or live) at once
-  return { destroy() { removeEventListener('resize', onResize); rq.removeEventListener('change', sync); rest(); root.classList.remove('is-static'); } };
+  select(0);
+  root.classList.add('is-interactive');
+
+  // Allow room for the longest explanation. The diagram below stays in place
+  // even when the next explanation wraps onto a different number of lines.
+  function reserveSpace() {
+    const titles = buttons.reduce((height, b) => height + b.getBoundingClientRect().height, 0);
+    const gap = parseFloat(getComputedStyle(list).rowGap);
+    const detail = Math.max(...panels.map(([p]) => p.firstElementChild.scrollHeight));
+    list.style.minHeight = Math.ceil(titles + gap * (buttons.length - 1) + detail) + 'px';
+  }
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(reserveSpace);
+    buttons.forEach(button => observer.observe(button));
+  }
+  document.fonts?.ready.then(reserveSpace);
+  document.addEventListener('delay-language', reserveSpace);
 }
 
 const ENTER_MEDIA = '[data-enter-media], .hero__bg, .hero__media, .hero__stage, .hero__art, .hero__window, .hero-visual, .ly-collage';
@@ -185,5 +158,5 @@ function enter() {
 
 
 enter();
-chapters(document.getElementById('recovery'));
+recoverySteps(document.getElementById('recovery'));
 })();
