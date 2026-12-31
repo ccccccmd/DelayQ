@@ -1,10 +1,20 @@
-# DelayQ
+<p align="center"><a href="https://ccccccmd.github.io/DelayQ/"><img src="delayq-logo.png" width="76" height="76" alt=""></a></p>
+<h1 align="center">DelayQ</h1>
+<p align="center">Redis-backed delay queues for .NET 8, 9, 10 and 11.</p>
+<p align="center">
+  <a href="README.zh-CN.md" lang="zh-CN">简体中文</a> ·
+  <a href="https://ccccccmd.github.io/DelayQ/">Website &amp; demo</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="samples/WorkerServiceSample">Worker sample</a> ·
+  <a href="https://github.com/ccccccmd/DelayQ/actions/workflows/ci.yml">CI</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-<img src="delayq-logo.png" alt="DelayQ logo" width="80" align="right" />
+Schedule a payment check for 30 minutes after checkout. If the customer pays early, cancel the check by message ID. If a worker exits before it acknowledges the message, another worker can take over.
 
-DelayQ is a Redis-backed delay queue for .NET 8, 9, 10 and 11. Schedule an order check for 30 minutes after checkout and cancel it when the customer pays. Run the worker in your app or separately.
+[Try all four scenarios in the browser](https://ccccccmd.github.io/DelayQ/) without running Redis. The [Worker sample](#quick-start) runs against a real Redis instance.
 
-[Quick start](#quick-start) · [Worker sample](samples/WorkerServiceSample) · [Upgrade guide](#upgrade-an-existing-queue) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md) · [中文指南](docs/guide.zh-CN.md)
+[Multiple queues](#multiple-queues) · [Delivery and recovery](#delivery-and-recovery) · [Settings](#settings) · [Upgrade guide](#upgrade-an-existing-queue) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md)
 
 ## Architecture
 
@@ -17,13 +27,20 @@ The producer stores messages in a Redis hash and due times in a sorted set. A Lu
 
 ## Quick start
 
-Use Redis 5.0 or later with Streams and Lua. Give each environment an isolated database or a unique key prefix.
+With Docker and the .NET 10 or 11 SDK, run the [sample](samples/WorkerServiceSample) from the repository root. It references the library in this checkout and uses a disposable Redis instance.
 
 ```sh
-dotnet add package DelayQ
+docker run --rm -d --name delayq-sample -p 127.0.0.1:16379:6379 redis:7.4-alpine
+dotnet run --project samples/WorkerServiceSample --no-launch-profile -- --ConnectionStrings:Redis=127.0.0.1:16379
 ```
 
-In a .NET Worker Service, set `ConnectionStrings__Redis` to your Redis endpoint. The [sample](samples/WorkerServiceSample) uses `localhost:6379` in Development. To try unreleased changes, reference [DelayQ.csproj](src/DelayQ/DelayQ.csproj) directly.
+Look for `Cancel order-002 → SUCCESS` and three attempts for `fail-me`. The handler throws twice, then succeeds. Press Ctrl+C to stop the worker and run `docker stop delayq-sample` to remove the container.
+
+### Register a queue in your app
+
+Reference [DelayQ.csproj](src/DelayQ/DelayQ.csproj) from your Worker Service. Once a [release](https://github.com/ccccccmd/DelayQ/releases) is available on NuGet.org, you can install it with `dotnet add package DelayQ`.
+
+Set `ConnectionStrings__Redis` to an isolated Redis 5.0+ database with Streams and Lua, or use a unique key prefix for each environment.
 
 ```csharp
 using DelayQ;
@@ -58,6 +75,7 @@ Inject `IDelayQueue<OrderTimeout>` as `queue`. Once Redis is connected, you can 
 
 ```csharp
 string id = await queue.EnqueueAsync(new OrderTimeout("A42"), TimeSpan.FromMinutes(30), "timeout-A42");
+// In the payment callback, use the ID saved at checkout.
 bool cancelled = await queue.CancelAsync(id);
 await queue.EnqueueBatchAsync([
     (new OrderTimeout("B12"), TimeSpan.FromMinutes(10)),
@@ -221,4 +239,8 @@ Run each of these checks separately.
 | `-ScriptCache` | Recovery after the script clears the disposable server's Lua cache while a handler is running. |
 | `-Benchmark` | [Throughput and recovery](docs/benchmarks.md) on the highest target. The tests verify queue state before reporting medians. |
 
-[MIT license](LICENSE)
+## Contributing
+
+See [Contributing](CONTRIBUTING.md) for the test matrix and pull request checklist. Read the [security policy](SECURITY.md) before reporting a vulnerability.
+
+[Website development](docs/website.md) · [Release process](docs/releasing.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)

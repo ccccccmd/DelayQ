@@ -13,7 +13,7 @@
     <Description>Redis-backed delay queues for .NET with scheduled delivery, cancellation, retries, pending message recovery and dead letters.</Description>
     <RepositoryUrl>https://github.com/ccccccmd/DelayQ</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageProjectUrl>https://github.com/ccccccmd/DelayQ</PackageProjectUrl>
+    <PackageProjectUrl>https://ccccccmd.github.io/DelayQ/</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>redis;delay-queue;queue;background-service;hosted-service;scheduling</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

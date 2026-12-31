@@ -1,5 +1,7 @@
 # DelayQ
 
+[Interactive demo](https://ccccccmd.github.io/DelayQ/) · [Source and examples](https://github.com/ccccccmd/DelayQ) · [中文指南](https://github.com/ccccccmd/DelayQ/blob/main/docs/guide.zh-CN.md)
+
 DelayQ schedules messages in Redis for .NET 8, 9, 10 and 11. Workers reclaim abandoned deliveries, retry failures and send messages to a dead-letter queue when retries run out. Use Redis 5.0 or later with Streams, sorted sets and Lua.
 
 ## Register queues
