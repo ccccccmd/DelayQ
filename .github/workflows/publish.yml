@@ -1,0 +1,40 @@
+name: Publish GitHub release
+run-name: Publish ${{ inputs.tag }} after checking NuGet.org
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Reviewed annotated tag (vX.Y.Z) at the tip of main
+        type: string
+        required: true
+      sha256:
+        description: SHA-256 of the reviewed draft .nupkg before NuGet.org signing
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delayq-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'ccccccmd/DelayQ' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match the tag, draft and public NuGet package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          DIGEST: ${{ inputs.sha256 }}
+        run: python3 scripts/release.py publish --tag "$TAG" --sha256 "$DIGEST"
